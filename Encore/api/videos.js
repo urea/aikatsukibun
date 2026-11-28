@@ -1,7 +1,7 @@
 import catalog from '../catalog.json' with { type: 'json' };
 import { createSharedVideosHandler } from '../server/shared-videos.js';
 import { createConfiguredStore, rateLimitSaltFor, usesD1 } from '../server/configured-store.js';
-import { createPublicationSnapshot, publishSnapshots } from '../server/publication-snapshot.js';
+import { createD1BlobSnapshot, createPublicationSnapshot, publishSnapshots } from '../server/publication-snapshot.js';
 
 let handler;
 function handle(request) {
@@ -9,14 +9,15 @@ function handle(request) {
     try {
       const config = process.env;
       const d1 = usesD1(config);
-      const storeId = d1 ? config.ENCORE_D1_BLOB_STORE_ID : config.BLOB_STORE_ID;
-      const token = d1 ? config.ENCORE_D1_BLOB_READ_WRITE_TOKEN : config.BLOB_READ_WRITE_TOKEN;
-      const pathname = d1 ? config.ENCORE_D1_BLOB_PATHNAME : undefined;
       const store = createConfiguredStore(config);
-      const blob = storeId || token ? createPublicationSnapshot({ storeId, token, pathname }) : undefined;
+      let blob;
+      if (d1) blob = createD1BlobSnapshot(config, { allowOidc: true });
+      else if (config.BLOB_STORE_ID || config.BLOB_READ_WRITE_TOKEN) {
+        blob = createPublicationSnapshot({ storeId: config.BLOB_STORE_ID, token: config.BLOB_READ_WRITE_TOKEN });
+      }
       const mirror = d1 && config.ENCORE_D1_PUBLICATION_MIRROR === 'r2' ? store.publishR2Snapshot : undefined;
       const snapshot = mirror ? {
-        read: blob?.read ?? store.listPublication,
+        read: blob?.read,
         publish: load => publishSnapshots(blob, load, mirror),
       } : blob;
       handler = createSharedVideosHandler({

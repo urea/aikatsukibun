@@ -210,7 +210,10 @@ test('正規の閲覧用GETだけが成功時にブラウザーとVercel CDNに�
     assert.equal(response.status, 200);
     assert.equal(response.headers.get('cache-control'), query === browseQuery ? 'private, max-age=30' : 'no-store');
     assert.equal(response.headers.get('vercel-cdn-cache-control'), query === browseQuery ? 'public, s-maxage=300' : null);
-    assert.deepEqual(await response.json(), { videos: [published], withdrawnIds: [] });
+    const { publishedAt, ...publication } = await response.json();
+    if (query === browseQuery) assert.equal(new Date(publishedAt).toISOString(), publishedAt);
+    else assert.equal(publishedAt, undefined);
+    assert.deepEqual(publication, { videos: [published], withdrawnIds: [] });
   }
 
   store.listPublication = async () => { throw new Error('DB unavailable'); };

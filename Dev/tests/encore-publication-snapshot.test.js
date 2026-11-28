@@ -1,8 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createPublicationSnapshot, publishSnapshots } from '../../Encore/server/publication-snapshot.js';
+import { createD1BlobSnapshot, createPublicationSnapshot, publishSnapshots } from '../../Encore/server/publication-snapshot.js';
 import { publishR2Snapshot } from '../../Encore/cloudflare/publication-r2.js';
 import worker from '../../Encore/cloudflare/worker.js';
+
+test('D1のBlobはサーバーでも管理ツールでも明示的に有効化した場合だけ使う', () => {
+  const config = { ENCORE_D1_BLOB_STORE_ID: 'store_test', ENCORE_D1_BLOB_READ_WRITE_TOKEN: 'test' };
+  assert.equal(createD1BlobSnapshot(config), undefined);
+  assert.equal(createD1BlobSnapshot(config, { allowOidc: true }), undefined);
+  const enabled = { ENCORE_D1_PUBLICATION_BLOB: '1', ...config };
+  assert.equal(typeof createD1BlobSnapshot(enabled).publish, 'function');
+  delete enabled.ENCORE_D1_BLOB_READ_WRITE_TOKEN;
+  assert.equal(createD1BlobSnapshot(enabled), undefined);
+  assert.equal(typeof createD1BlobSnapshot(enabled, { allowOidc: true }).read, 'function');
+});
 
 const date = '2026-11-17T04:00:00.000Z';
 const video = {

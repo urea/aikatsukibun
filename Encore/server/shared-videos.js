@@ -140,8 +140,10 @@ export function createSharedVideosHandler({ store, fetchImpl = globalThis.fetch,
         });
       }
       const browse = url.search === browseQuery;
-      const useSnapshot = browse && snapshot;
+      const useSnapshot = browse && Boolean(snapshot?.read);
       try {
+        // CDNに載せる一覧がどの時点の読み取りかを、DBの取得開始時刻で示す。
+        const readAt = browse && !useSnapshot ? new Date().toISOString() : undefined;
         const publication = useSnapshot ? await snapshot.read() : await store.listPublication();
         if (publication === null) return json(503, { error: publicationMessage });
         const params = url.searchParams;
@@ -156,7 +158,7 @@ export function createSharedVideosHandler({ store, fetchImpl = globalThis.fetch,
               'Vercel-CDN-Cache-Control': `public, s-maxage=${SHARED_BROWSE_CACHE_SECONDS}`,
             }
           : {};
-        return json(200, { ...publication, videos: includeMisc ? videos : videos.filter(video => video.category !== 'misc') }, headers);
+        return json(200, { ...publication, ...(readAt && { publishedAt: readAt }), videos: includeMisc ? videos : videos.filter(video => video.category !== 'misc') }, headers);
       }
       catch (error) { return useSnapshot ? json(503, { error: publicationMessage }) : databaseUnavailable(error); }
     }

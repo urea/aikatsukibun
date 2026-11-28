@@ -53,7 +53,7 @@ node Encore/tools/moderate-videos.mjs list
 npm.cmd run dev:encore -- --host 127.0.0.1 --port 18743 --strictPort
 ```
 
-クラウドで試す場合は試験専用のD1・Worker・Vercel Previewを用意し、Workerには追加・編集用と管理用で別々のシークレットを設定します。公開一覧は専用の非公開Vercel BlobをPreviewに接続し、環境変数の接頭辞を `ENCORE_D1_BLOB` にします。Vercelの実行時は `ENCORE_D1_BLOB_STORE_ID` とOIDCで接続します。管理用トークンはWorkerと管理ツールに設定し、管理ツールから一覧を更新する場合は専用Blobの `ENCORE_D1_BLOB_READ_WRITE_TOKEN` も設定します。
+クラウドで試す場合は試験専用のD1・Worker・Vercel Previewを用意し、Workerには追加・編集用と管理用で別々のシークレットを設定します。D1の一覧は標準でDBから配信します。専用の非公開Blobを使う場合だけ、Vercelと管理ツールの両方に `ENCORE_D1_PUBLICATION_BLOB=1` を指定します。Vercelでは `ENCORE_D1_BLOB_STORE_ID` とOIDC、管理ツールでは専用の `ENCORE_D1_BLOB_READ_WRITE_TOKEN` で接続します。
 
 ## 楽曲追加と公開
 
@@ -86,17 +86,17 @@ npm.cmd run dev:encore -- --host 127.0.0.1 --port 18743 --strictPort
 
 編集時は読込時点のrevisionを送信し、ほかの利用者が先に変更していた場合は保存を拒否して入力を残します。「最新の情報を読み直す」で入力を最新の内容に置き換え、再確認して保存できます。revisionはDBのJSON内容から算出するため、テーブルの変更は不要です。
 
-通常の選曲一覧は、Vercel Blobに保存した公開用JSONを配信して5分間キャッシュします。同じタブで20秒以内に開き直した場合も取得済みの一覧を使い、公開一覧の更新日時を表示します。「最新に更新」と運用チェックはDBから直接取得します。取得失敗時に画面にエラーと利用中の一覧の日時を表示します。
+通常の選曲一覧はD1の公開データをVercel CDNで5分間共有キャッシュし、読み取った時刻を表示します。同じタブで20秒以内に開き直した場合も取得済みの一覧を使います。「最新に更新」と運用チェックは共有キャッシュを通さずDBから直接取得します。取得失敗時に画面にエラーと利用中の一覧の日時を表示します。
 
 公開URLを維持して静的アセットをCloudflareから配信するには、Vercelのビルド時に `ENCORE_ASSET_BASE_URL` を指定します。対応するビルドの `Encore/dist/assets` を `node Encore/tools/stage-static-assets.mjs` で準備し、`npx wrangler deploy --config Encore/cloudflare/wrangler.assets.jsonc` で配置します。外部配信に同じハッシュのファイルがないときは、Vercelに含まれるビルドのファイルから読み込みます。
 
-追加・編集・管理ツールによる取り下げや分類変更後に、共有一覧を再作成します。保存が成功すると、そのタブには保存結果をすぐ表示します。公開用JSONの更新が失敗した場合は、画面または管理ツールで知らせます。公開一覧を再生成するには `node Encore/tools/publish-publication.mjs` を実行します。
+追加・編集の保存結果はそのタブにすぐ表示します。他の利用者には、取り下げや分類変更も含めてキャッシュの更新時に反映されます。BlobやR2を有効にした構成では保存後に公開用JSONも更新し、失敗時は画面または管理ツールで知らせます。外部保存用の一覧を再生成するには `node Encore/tools/publish-publication.mjs` を実行します。
 
 R2でも公開する場合は、D1 Workerに専用バケットを `ENCORE_PUBLICATION` としてバインドし、Vercelと管理ツールで `ENCORE_D1_PUBLICATION_MIRROR=r2` を設定します。公開には `encore-publication.json` だけを保存するバケットと、Vercelからの取得を許可するCORS設定が必要です。発行と読み出しを確認してから `VITE_ENCORE_PUBLICATION_URL` を設定します。未設定時や外部一覧の取得失敗時は既存の一覧を使います。
 
 ## 共有APIの設定
 
-- D1を使う環境では、Vercelのサーバー用に `ENCORE_VIDEO_STORE=d1`、 `ENCORE_D1_URL`、`ENCORE_D1_TOKEN`、`ENCORE_RATE_LIMIT_SALT` を設定します。公開一覧の保存先には `ENCORE_D1_BLOB_STORE_ID` と `ENCORE_D1_BLOB_PATHNAME` を使います。移行元のNeonを使う環境は `DATABASE_URL` で接続します。いずれも `VITE_` を付けず、Gitやフロントのビルドへ含めません。
+- D1を使う環境では、Vercelのサーバー用に `ENCORE_VIDEO_STORE=d1`、`ENCORE_D1_URL`、`ENCORE_D1_TOKEN`、`ENCORE_RATE_LIMIT_SALT` を設定します。Blobを有効にした場合だけ `ENCORE_D1_BLOB_STORE_ID` と `ENCORE_D1_BLOB_PATHNAME` を使います。移行元のNeonを使う環境は `DATABASE_URL` で接続します。いずれも `VITE_` を付けず、Gitやフロントのビルドへ含めません。
 - D1の初回セットアップは `cloudflare/schema.sql`、Neonのスキーマは `server/schema.sql` です。通常版と独立したアンコール専用のテーブルを使います。
 - `GET /api/videos?includeMisc=1&classification=series` は全分類の公開登録とプレイ可否を返します。`classification=series` を省略した一覧は旧版向けの表示を維持します。`POST /api/videos` は分類・プレイ可否を含む登録入力を受け取ります。旧版クライアントで省略した項目は編集時に保存値を保持します。投稿者情報はサーバー側で取得し、入力内容を再検証します。重複はDBの一意制約でも拒否し、既存データを上書きしません。
 - `PATCH /api/videos` はフォーム入力と `id`・`revision` を受け取り、既存の共有動画だけを更新します。投稿者を保持し、DBの単一UPDATEでrevisionを照合します。入力・同一サイトからの送信・サイズ・頻度の制限は登録時と同様に適用します。

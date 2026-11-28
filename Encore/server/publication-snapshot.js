@@ -5,6 +5,12 @@ const attempts = 3;
 const readTimeoutMs = 8_000;
 const publishTimeoutMs = 6_000;
 
+export function createD1BlobSnapshot(config, { allowOidc = false } = {}) {
+  if (config.ENCORE_D1_PUBLICATION_BLOB !== '1') return;
+  const { ENCORE_D1_BLOB_STORE_ID: storeId, ENCORE_D1_BLOB_READ_WRITE_TOKEN: token, ENCORE_D1_BLOB_PATHNAME: pathname } = config;
+  if (token || (allowOidc && storeId)) return createPublicationSnapshot({ storeId, token, pathname });
+}
+
 async function loadWithinDeadline(loadPublication, signal) {
   signal.throwIfAborted();
   let onAbort;
