@@ -199,7 +199,7 @@ $('favorite-current').addEventListener('click', () => toggleFavorite(currentId))
 const libraryDialog = $('library-dialog');
 const settingsDialog = $('settings-dialog');
 const placement = $('library-product-placement');
-const productPlacements = createProductPlacements({ play: $('amazon-search'), library: placement });
+const productPlacements = createProductPlacements({ play: $('play-product-placement'), library: placement });
 productPlacements.setActive(true);
 const twoSongColumns = matchMedia('(min-width: 1100px)');
 twoSongColumns.addEventListener('change', () => {

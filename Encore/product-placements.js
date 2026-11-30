@@ -16,6 +16,7 @@ function productCard(product) {
   image.loading = 'lazy';
   image.decoding = 'async';
   image.referrerPolicy = 'no-referrer';
+  image.addEventListener('error', () => { image.hidden = true; });
   image.src = product.imageUrl;
 
   const copy = document.createElement('span');
@@ -35,13 +36,21 @@ function productCard(product) {
   return item;
 }
 
+function renderProducts(placement, products) {
+  const cards = placement.querySelector('.product-cards');
+  const fallback = placement.querySelector('.product-fallback');
+  const focused = placement.contains(document.activeElement) ? document.activeElement : null;
+  cards.replaceChildren(...products.map(productCard));
+  fallback.hidden = products.length > 0;
+  cards.hidden = !fallback.hidden;
+  if (focused) {
+    const links = [...cards.querySelectorAll('a')].filter(link => link.getClientRects().length);
+    const next = links.find(link => link.dataset.asin === focused.dataset.asin) ?? links[0] ?? fallback;
+    next.focus({ preventScroll: true });
+  }
+}
+
 export function createProductPlacements({ play, library }) {
-  const cards = library.querySelector('.product-cards');
-  const fallback = library.querySelector('.product-fallback');
-  const playImage = play.querySelector('img');
-  const playTitle = play.querySelector('.affiliate-product-title');
-  const playReservation = play.querySelector('.affiliate-product-reservation');
-  const playFallback = { href: play.href, title: playTitle.textContent };
   let expiresAt = 0;
   let lastCheck = 0;
   let products = [];
@@ -51,45 +60,24 @@ export function createProductPlacements({ play, library }) {
   let expiryTimer;
   let refreshTimer;
 
-  playImage.addEventListener('error', () => { playImage.hidden = true; });
-
-  function displayPlayProduct(product) {
-    playAsin = product?.asin;
-    play.href = product?.href ?? playFallback.href;
-    const title = product?.title ?? playFallback.title;
-    playTitle.textContent = title;
-    play.title = `${title}をAmazonで見る`;
-    playReservation.hidden = product?.availability !== 'preorder';
-    if (!product) {
-      playImage.hidden = true;
-      playImage.removeAttribute('src');
-    } else if (playImage.src !== product.imageUrl) {
-      playImage.hidden = false;
-      playImage.src = product.imageUrl;
-    }
+  function displayPlayProducts(featured) {
+    playAsin = featured?.asin;
+    const others = products.filter(product => product.asin !== playAsin);
+    renderProducts(play, featured ? [featured, ...others.slice(0, 1)] : []);
   }
 
   function rotatePlayProduct() {
     const candidates = products.length > 1 ? products.filter(product => product.asin !== playAsin) : products;
-    displayPlayProduct(candidates[Math.floor(Math.random() * candidates.length)]);
+    displayPlayProducts(candidates[Math.floor(Math.random() * candidates.length)]);
   }
 
   function display(nextProducts) {
     if (JSON.stringify(nextProducts) === JSON.stringify(products)) return;
     products = nextProducts;
     const current = products.find(product => product.asin === playAsin);
-    if (current) displayPlayProduct(current);
+    if (current) displayPlayProducts(current);
     else rotatePlayProduct();
-
-    const focused = library.contains(document.activeElement) ? document.activeElement : null;
-    cards.replaceChildren(...products.map(productCard));
-    fallback.hidden = products.length > 0;
-    cards.hidden = !fallback.hidden;
-    if (focused) {
-      const links = [...cards.querySelectorAll('a')].filter(link => link.getClientRects().length);
-      const next = links.find(link => link.dataset.asin === focused.dataset.asin) ?? links[0] ?? fallback;
-      next.focus({ preventScroll: true });
-    }
+    renderProducts(library, products);
   }
 
   function expire() {
