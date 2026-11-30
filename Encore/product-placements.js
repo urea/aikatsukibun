@@ -1,6 +1,6 @@
 const refreshInterval = 5 * 60_000;
 
-function productCard(product) {
+function productCard(product, compact) {
   const item = document.createElement('li');
   const link = document.createElement('a');
   link.className = 'product-card';
@@ -23,7 +23,7 @@ function productCard(product) {
   copy.className = 'product-copy';
   const name = document.createElement('span');
   name.className = 'product-name';
-  name.textContent = product.title;
+  name.textContent = compact ? product.title.replace(/^\[?バンダイ\s*\(BANDAI\)\]?\s+/i, '') : product.title;
   const source = document.createElement('span');
   source.className = 'product-source';
   const pr = document.createElement('span');
@@ -36,11 +36,11 @@ function productCard(product) {
   return item;
 }
 
-function renderProducts(placement, products) {
+function renderProducts(placement, products, compact = false) {
   const cards = placement.querySelector('.product-cards');
   const fallback = placement.querySelector('.product-fallback');
   const focused = placement.contains(document.activeElement) ? document.activeElement : null;
-  cards.replaceChildren(...products.map(productCard));
+  cards.replaceChildren(...products.map(product => productCard(product, compact)));
   fallback.hidden = products.length > 0;
   cards.hidden = !fallback.hidden;
   if (focused) {
@@ -63,7 +63,7 @@ export function createProductPlacements({ play, library }) {
   function displayPlayProducts(featured) {
     playAsin = featured?.asin;
     const others = products.filter(product => product.asin !== playAsin);
-    renderProducts(play, featured ? [featured, ...others.slice(0, 1)] : []);
+    renderProducts(play, featured ? [featured, ...others.slice(0, 1)] : [], true);
   }
 
   function rotatePlayProduct() {
