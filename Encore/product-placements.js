@@ -7,6 +7,7 @@ function productCard(product, onMissingImage) {
   link.dataset.asin = product.asin;
   link.href = product.href;
   link.title = product.title;
+  link.setAttribute('aria-label', `${product.title}をAmazonで見る（新しいタブで開く）`);
   link.target = '_blank';
   link.rel = 'sponsored noopener noreferrer';
 
@@ -17,48 +18,27 @@ function productCard(product, onMissingImage) {
   image.decoding = 'async';
   image.referrerPolicy = 'no-referrer';
   image.addEventListener('error', () => {
-    if (onMissingImage) {
-      item.remove();
-      onMissingImage();
-    } else {
-      image.hidden = true;
-    }
+    item.remove();
+    onMissingImage();
   });
   image.src = product.imageUrl;
   item.append(link);
   link.append(image);
 
-  if (onMissingImage) {
-    link.setAttribute('aria-label', `${product.title}をAmazonで見る（新しいタブで開く）`);
-    return item;
-  }
-  const copy = document.createElement('span');
-  copy.className = 'product-copy';
-  const name = document.createElement('span');
-  name.className = 'product-name';
-  name.textContent = product.title;
-  const source = document.createElement('span');
-  source.className = 'product-source';
-  const pr = document.createElement('span');
-  pr.className = 'affiliate-product-label';
-  pr.textContent = 'PR';
-  source.append(pr, product.availability === 'preorder' ? ' 予約受付中 · Amazon' : ' Amazonで見る');
-  copy.append(name, source);
-  link.append(copy);
   return item;
 }
 
 function renderProducts(placement, products) {
   const cards = placement.querySelector('.product-cards');
   const fallback = placement.querySelector('.product-fallback');
-  const label = placement.querySelector('.play-product-label');
+  const label = placement.querySelector('.product-placement-label');
   const focused = placement.contains(document.activeElement) ? document.activeElement : null;
   function updateVisibility() {
     cards.hidden = !cards.childElementCount;
     fallback.hidden = !cards.hidden;
-    if (label) label.hidden = cards.hidden;
+    label.hidden = cards.hidden;
   }
-  cards.replaceChildren(...products.map(product => productCard(product, label ? updateVisibility : null)));
+  cards.replaceChildren(...products.map(product => productCard(product, updateVisibility)));
   updateVisibility();
   if (focused) {
     const links = [...cards.querySelectorAll('a')].filter(link => link.getClientRects().length);
@@ -118,8 +98,8 @@ export function createProductPlacements({ play, library }) {
       const items = new Map();
       if (Number.isFinite(remaining) && remaining > 0) {
         for (const group of catalog.groups) {
-          for (const { asin, href, title, imageUrl, availability } of group.items) {
-            if (!items.has(asin)) items.set(asin, { asin, href, title, imageUrl, availability });
+          for (const { asin, href, title, imageUrl } of group.items) {
+            if (!items.has(asin)) items.set(asin, { asin, href, title, imageUrl });
           }
         }
       }
