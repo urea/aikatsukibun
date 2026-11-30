@@ -15,8 +15,7 @@ import { getYouTubeAuthorVideosUrl } from './youtube-author.js';
 import { readSharedVideoId, buildXShareUrl } from './share.js';
 import { normalizeLibrarySort, sortVideoIds } from './library-sort.js';
 import { createPlaybackSession } from './playback-session.js';
-import { pickAffiliateProduct } from './affiliate-products.js';
-import { createLibraryProducts } from './library-products.js';
+import { createProductPlacements } from './product-placements.js';
 import { CONTROLLER_LAYOUTS, getControllerLayout, renderControllerPads } from './controller-layouts.js';
 
 const $ = id => document.getElementById(id);
@@ -200,36 +199,14 @@ $('favorite-current').addEventListener('click', () => toggleFavorite(currentId))
 const libraryDialog = $('library-dialog');
 const settingsDialog = $('settings-dialog');
 const placement = $('library-product-placement');
-const libraryProducts = createLibraryProducts(placement);
+const productPlacements = createProductPlacements({ play: $('amazon-search'), library: placement });
+productPlacements.setActive(true);
 const twoSongColumns = matchMedia('(min-width: 1100px)');
 twoSongColumns.addEventListener('change', () => {
   if (panelId === 'library-panel') renderLibrary();
 });
-let previousAffiliateAsin;
-const affiliateBanners = [...document.querySelectorAll('.affiliate-product')].map(link => {
-  const image = link.querySelector('img');
-  image.addEventListener('error', () => { image.hidden = true; });
-  return { link, image, title: link.querySelector('.affiliate-product-title') };
-});
-
-function showAffiliateProduct() {
-  const product = pickAffiliateProduct(previousAffiliateAsin);
-  if (!product) return;
-  previousAffiliateAsin = product.asin;
-  for (const { link, image, title } of affiliateBanners) {
-    link.href = product.url;
-    link.title = `${product.title}をAmazonで見る`;
-    title.textContent = product.title;
-    if (image.src !== product.imageUrl) {
-      image.src = product.imageUrl;
-      image.hidden = false;
-    }
-  }
-}
-showAffiliateProduct();
-
 function closePanel() {
-  libraryProducts.setActive(false);
+  productPlacements.setActive(true);
   panelVersion++;
   document.querySelectorAll('.side-panel').forEach(panel => { panel.hidden = true; });
   $('open-library').setAttribute('aria-expanded', 'false');
@@ -243,7 +220,7 @@ function closePanel() {
 }
 function openPanel(id, opener) {
   clearPads();
-  if (id !== 'library-panel') libraryProducts.setActive(false);
+  if (id !== 'library-panel') productPlacements.setActive(false);
   if (!panelId) panelOpener = opener || document.activeElement;
   panelId = id;
   panelVersion++;
@@ -255,7 +232,7 @@ function openPanel(id, opener) {
   $('open-library').setAttribute('aria-expanded', String(isLibrary));
   $('open-settings').setAttribute('aria-expanded', String(!isLibrary));
   if (id === 'library-panel') {
-    if (!libraryDialog.open) showAffiliateProduct();
+    if (!libraryDialog.open) productPlacements.rotatePlayProduct();
     renderLibrary();
     hydrateMissingTitles();
     refreshSharedVideos();
@@ -371,7 +348,7 @@ function renderLibrary() {
   } else {
     placement.remove();
   }
-  libraryProducts.setActive(matching.length > 0 && panelId === 'library-panel');
+  if (panelId === 'library-panel') productPlacements.setActive(matching.length > 0);
   $('library-count').textContent = `${matching.length}曲${query ? ` / ${ids.length}曲` : ''}`;
   $('library-empty').hidden = matching.length > 0;
   $('library-empty').textContent = query ? '見つかりませんでした。別のキーワードを試してください。' : 'この分類に表示できる動画がありません。';

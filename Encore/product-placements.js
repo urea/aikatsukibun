@@ -35,22 +35,53 @@ function productCard(product) {
   return item;
 }
 
-export function createLibraryProducts(placement) {
-  const cards = placement.querySelector('.product-cards');
-  const fallback = placement.querySelector('.product-fallback');
+export function createProductPlacements({ play, library }) {
+  const cards = library.querySelector('.product-cards');
+  const fallback = library.querySelector('.product-fallback');
+  const playImage = play.querySelector('img');
+  const playTitle = play.querySelector('.affiliate-product-title');
+  const playReservation = play.querySelector('.affiliate-product-reservation');
+  const playFallback = { href: play.href, title: playTitle.textContent };
   let expiresAt = 0;
   let lastCheck = 0;
-  let lastProducts = '[]';
+  let products = [];
+  let playAsin;
   let active = false;
   let pending = false;
   let expiryTimer;
   let refreshTimer;
 
-  function display(products) {
-    const key = JSON.stringify(products);
-    if (key === lastProducts) return;
-    lastProducts = key;
-    const focused = placement.contains(document.activeElement) ? document.activeElement : null;
+  playImage.addEventListener('error', () => { playImage.hidden = true; });
+
+  function displayPlayProduct(product) {
+    playAsin = product?.asin;
+    play.href = product?.href ?? playFallback.href;
+    const title = product?.title ?? playFallback.title;
+    playTitle.textContent = title;
+    play.title = `${title}をAmazonで見る`;
+    playReservation.hidden = product?.availability !== 'preorder';
+    if (!product) {
+      playImage.hidden = true;
+      playImage.removeAttribute('src');
+    } else if (playImage.src !== product.imageUrl) {
+      playImage.hidden = false;
+      playImage.src = product.imageUrl;
+    }
+  }
+
+  function rotatePlayProduct() {
+    const candidates = products.length > 1 ? products.filter(product => product.asin !== playAsin) : products;
+    displayPlayProduct(candidates[Math.floor(Math.random() * candidates.length)]);
+  }
+
+  function display(nextProducts) {
+    if (JSON.stringify(nextProducts) === JSON.stringify(products)) return;
+    products = nextProducts;
+    const current = products.find(product => product.asin === playAsin);
+    if (current) displayPlayProduct(current);
+    else rotatePlayProduct();
+
+    const focused = library.contains(document.activeElement) ? document.activeElement : null;
     cards.replaceChildren(...products.map(productCard));
     fallback.hidden = products.length > 0;
     cards.hidden = !fallback.hidden;
@@ -104,12 +135,18 @@ export function createLibraryProducts(placement) {
     if (event.button !== (event.type === 'auxclick' ? 1 : 0) || !event.target.closest('a')) return;
     fetch('/api/amazon-product-click', { method: 'POST', credentials: 'omit', keepalive: true }).catch(() => {});
   }
-  placement.addEventListener('click', countClick);
-  placement.addEventListener('auxclick', countClick);
+  for (const placement of [play, library]) {
+    placement.addEventListener('click', countClick);
+    placement.addEventListener('auxclick', countClick);
+  }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(true); });
   window.addEventListener('pageshow', () => refresh());
 
   return {
+    rotatePlayProduct() {
+      if (expiresAt > Date.now()) rotatePlayProduct();
+      else expire();
+    },
     setActive(value) {
       if (active === value) return;
       active = value;
