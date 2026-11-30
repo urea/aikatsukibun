@@ -3,7 +3,8 @@ import { affiliateAsins } from '../affiliate-products.js';
 const marketplace = 'www.amazon.co.jp';
 const partnerTag = 'mczd-22';
 const resources = ['itemInfo.title', 'itemInfo.byLineInfo', 'images.primary.medium',
-  'offersV2.listings.availability', 'offersV2.listings.isBuyBoxWinner'];
+  'offersV2.listings.availability', 'offersV2.listings.isBuyBoxWinner',
+  'offersV2.listings.price', 'offersV2.listings.dealDetails', 'offersV2.listings.type'];
 const availabilityLabels = new Map([
   ['PREORDER', 'preorder'], ['INSTOCK', 'in_stock'], ['INSTOCKSCARCE', 'in_stock'], ['LEADTIME', 'other'],
 ]);
@@ -70,6 +71,16 @@ function trustedUrl(value, validHost) {
   }
 }
 
+function displayPrice(offer) {
+  // Special offers can require a subscription or end before the shared cache expires.
+  if (offer.violatesMAP || offer.type || offer.dealDetails?.accessType || offer.dealDetails?.endTime) return;
+  const money = offer.price?.money;
+  if (money?.currency === 'JPY' && Number.isFinite(money.amount) && money.amount > 0
+    && typeof money.displayAmount === 'string' && money.displayAmount.trim()) {
+    return money.displayAmount.trim();
+  }
+}
+
 function productFrom(item, curated) {
   const asin = item?.asin;
   const title = item?.itemInfo?.title?.displayValue;
@@ -95,7 +106,9 @@ function productFrom(item, curated) {
   const type = best?.availability?.type;
   const status = typeof type === 'string' ? type.replaceAll('_', '').toUpperCase() : '';
   const availability = availabilityLabels.get(status);
-  return availability ? { asin, title, href, imageUrl, availability } : null;
+  if (!availability) return null;
+  const price = displayPrice(best);
+  return { asin, title, href, imageUrl, availability, ...(price ? { price } : {}) };
 }
 
 export function groupAmazonProducts(fixed, discovered) {

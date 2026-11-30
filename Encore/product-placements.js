@@ -1,6 +1,9 @@
 const refreshInterval = 5 * 60_000;
+const priceTimestamp = new Intl.DateTimeFormat('ja-JP', {
+  timeZone: 'Asia/Tokyo', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+});
 
-function productCard(product, compact) {
+function productCard(product, showPrice) {
   const item = document.createElement('li');
   const link = document.createElement('a');
   link.className = 'product-card';
@@ -18,12 +21,22 @@ function productCard(product, compact) {
   image.referrerPolicy = 'no-referrer';
   image.addEventListener('error', () => { image.hidden = true; });
   image.src = product.imageUrl;
+  item.append(link);
+  link.append(image);
 
+  if (showPrice) {
+    const price = document.createElement('span');
+    price.className = 'product-price';
+    price.textContent = product.price;
+    link.setAttribute('aria-label', `${product.title} ${product.price}（Amazon、新しいタブで開く）`);
+    link.append(price);
+    return item;
+  }
   const copy = document.createElement('span');
   copy.className = 'product-copy';
   const name = document.createElement('span');
   name.className = 'product-name';
-  name.textContent = compact ? product.title.replace(/^\[?バンダイ\s*\(BANDAI\)\]?\s+/i, '') : product.title;
+  name.textContent = product.title;
   const source = document.createElement('span');
   source.className = 'product-source';
   const pr = document.createElement('span');
@@ -31,16 +44,15 @@ function productCard(product, compact) {
   pr.textContent = 'PR';
   source.append(pr, product.availability === 'preorder' ? ' 予約受付中 · Amazon' : ' Amazonで見る');
   copy.append(name, source);
-  link.append(image, copy);
-  item.append(link);
+  link.append(copy);
   return item;
 }
 
-function renderProducts(placement, products, compact = false) {
+function renderProducts(placement, products, showPrice = false) {
   const cards = placement.querySelector('.product-cards');
   const fallback = placement.querySelector('.product-fallback');
   const focused = placement.contains(document.activeElement) ? document.activeElement : null;
-  cards.replaceChildren(...products.map(product => productCard(product, compact)));
+  cards.replaceChildren(...products.map(product => productCard(product, showPrice)));
   fallback.hidden = products.length > 0;
   cards.hidden = !fallback.hidden;
   if (focused) {
@@ -50,10 +62,12 @@ function renderProducts(placement, products, compact = false) {
   }
 }
 
-export function createProductPlacements({ play, library }) {
+export function createProductPlacements({ play, library, priceUpdated }) {
+  const priceMeta = play.querySelector('.play-product-meta');
   let expiresAt = 0;
   let lastCheck = 0;
   let products = [];
+  let pricedProducts = [];
   let playAsin;
   let active = false;
   let pending = false;
@@ -62,21 +76,32 @@ export function createProductPlacements({ play, library }) {
 
   function displayPlayProducts(featured) {
     playAsin = featured?.asin;
-    const others = products.filter(product => product.asin !== playAsin);
-    renderProducts(play, featured ? [featured, ...others.slice(0, 1)] : [], true);
+    const others = pricedProducts.filter(product => product.asin !== playAsin);
+    priceMeta.hidden = !featured;
+    renderProducts(play, featured ? [featured, ...others.slice(0, 2)] : [], true);
   }
 
   function rotatePlayProduct() {
-    const candidates = products.length > 1 ? products.filter(product => product.asin !== playAsin) : products;
+    const candidates = pricedProducts.length > 1 ? pricedProducts.filter(product => product.asin !== playAsin) : pricedProducts;
     displayPlayProducts(candidates[Math.floor(Math.random() * candidates.length)]);
   }
 
-  function display(nextProducts) {
+  function display(nextProducts, fetchedAt) {
+    const canShowPrice = Number.isFinite(fetchedAt) && fetchedAt > 0 && fetchedAt < expiresAt;
+    if (canShowPrice) {
+      const date = new Date(fetchedAt);
+      priceUpdated.dateTime = date.toISOString();
+      priceUpdated.textContent = `${priceTimestamp.format(date)}（日本時間）`;
+    }
+    const nextPricedProducts = canShowPrice ? nextProducts.filter(product => typeof product.price === 'string' && product.price.trim()) : [];
+    if (JSON.stringify(nextPricedProducts) !== JSON.stringify(pricedProducts)) {
+      pricedProducts = nextPricedProducts;
+      const current = pricedProducts.find(product => product.asin === playAsin);
+      if (current) displayPlayProducts(current);
+      else rotatePlayProduct();
+    }
     if (JSON.stringify(nextProducts) === JSON.stringify(products)) return;
     products = nextProducts;
-    const current = products.find(product => product.asin === playAsin);
-    if (current) displayPlayProducts(current);
-    else rotatePlayProduct();
     renderProducts(library, products);
   }
 
@@ -108,7 +133,7 @@ export function createProductPlacements({ play, library }) {
       }
       clearTimeout(expiryTimer);
       expiresAt = items.size ? catalog.expiresAt : 0;
-      display([...items.values()].slice(0, 6));
+      display([...items.values()].slice(0, 6), catalog.fetchedAt);
       if (expiresAt) expiryTimer = setTimeout(() => refresh(true), remaining);
     } catch {
       // Keep a valid response until its original expiry; the song list is independent.

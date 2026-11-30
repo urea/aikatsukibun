@@ -38,6 +38,10 @@
           </div>
           <div class="controller-footer">
             <aside id="play-product-placement" class="play-product-placement" aria-label="PR アイカツ！グッズ">
+              <button id="open-product-price-info" class="play-product-meta text-button" type="button" aria-haspopup="dialog" aria-controls="product-price-dialog" hidden>
+                <span class="affiliate-product-label">PR</span>
+                <span class="price-info-label">価格について</span>
+              </button>
               <ul class="product-cards" hidden></ul>
               <a class="product-fallback" href="https://www.amazon.co.jp/s?k=%E3%82%A2%E3%82%A4%E3%82%AB%E3%83%84%EF%BC%81&amp;__mk_ja_JP=%E3%82%AB%E3%82%BF%E3%82%AB%E3%83%8A&amp;linkCode=ll2&amp;tag=mczd-22&amp;linkId=cbf8830a4d983e70ccb8fbb8d985ddb5&amp;ref_=as_li_ss_tl" target="_blank" rel="sponsored noopener noreferrer"><span class="affiliate-product-label">PR</span> Amazonでアイカツ！を探す ↗</a>
             </aside>
@@ -50,7 +54,12 @@
         </section>
       </aside>
     </div>
-    <footer class="affiliate-disclosure">Amazonのアソシエイトとして、アイカツ！アンコール気分は適格販売により収入を得ています。</footer>
+    <footer class="affiliate-disclosure">Amazonアソシエイトとして適格販売で収入を得ます。商品情報の一部はAmazon提供（現状のまま、変更・削除あり）。</footer>
+    <dialog id="product-price-dialog" class="product-price-dialog" aria-labelledby="product-price-heading">
+      <h2 id="product-price-heading">価格について</h2>
+      <p><time id="product-price-updated"></time>時点のAmazonの価格です。価格と在庫状況は変動することがあります。購入時にAmazon.co.jpに表示される価格と在庫状況が適用されます。</p>
+      <form method="dialog"><button class="action-button">閉じる</button></form>
+    </dialog>
     <dialog id="settings-dialog" class="full-screen-dialog settings-dialog" aria-labelledby="settings-heading">
       <section id="settings-panel" class="side-panel" aria-labelledby="settings-heading" hidden>
         <header class="panel-header"><h2 id="settings-heading">設定</h2><button type="button" class="icon-button" data-close aria-label="設定を閉じる"><span data-icon="close"></span></button></header>

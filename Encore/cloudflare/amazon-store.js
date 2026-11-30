@@ -6,7 +6,7 @@ const refreshAfter = 50 * minute;
 
 function cached(row, now) {
   if (!row?.payload || now >= row.fetched_at + lifetime) return null;
-  return { groups: JSON.parse(row.payload), expiresAt: row.fetched_at + lifetime };
+  return { groups: JSON.parse(row.payload), fetchedAt: row.fetched_at, expiresAt: row.fetched_at + lifetime };
 }
 
 export async function getAmazonProducts(env, load = fetchAmazonGroups) {
@@ -34,7 +34,7 @@ export async function getAmazonProducts(env, load = fetchAmazonGroups) {
       WHERE id=1 AND lease_until=?
     `).bind(JSON.stringify(groups), now, until).run();
     if (!saved.meta.changes) return cached(await read(), Date.now());
-    return { groups, expiresAt: now + lifetime };
+    return { groups, fetchedAt: now, expiresAt: now + lifetime };
   } catch (error) {
     const delay = Math.max(error.retryDelay || 0, Math.min(30 * minute, minute * 2 ** Math.min(lease.failures, 5)));
     await db.prepare(`

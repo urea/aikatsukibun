@@ -65,17 +65,48 @@ test('D1キャッシュは同時更新を一本化し、期限内だけ旧デー
   const avoid = () => { assert.fail('second caller attempted a refresh'); };
   assert.equal(await getAmazonProducts(env, avoid), null);
   release(groups);
-  assert.deepEqual((await work).groups, groups);
-  assert.deepEqual((await getAmazonProducts(env, avoid)).groups, groups);
+  const saved = await work;
+  assert.deepEqual(saved.groups, groups);
+  assert.equal(saved.expiresAt - saved.fetchedAt, 60 * 60_000);
+  assert.deepEqual(await getAmazonProducts(env, avoid), saved);
   sqlite.exec('UPDATE encore_amazon_cache SET fetched_at=fetched_at-51*60*1000');
   const failed = async () => { throw Object.assign(new Error('busy'), { status: 429, retryDelay: 5000 }); };
-  assert.deepEqual((await getAmazonProducts(env, failed)).groups, groups);
+  const stale = await getAmazonProducts(env, failed);
+  assert.deepEqual(stale.groups, groups);
+  assert.equal(stale.fetchedAt, saved.fetchedAt - 51 * 60_000);
   sqlite.exec('UPDATE encore_amazon_cache SET fetched_at=fetched_at-15*60*1000');
   assert.equal(await getAmazonProducts(env, avoid), null);
   sqlite.exec('UPDATE encore_amazon_cache SET retry_at=0');
   assert.deepEqual((await getAmazonProducts(env, async () => [])).groups, []);
   assert.deepEqual((await getAmazonProducts(env, avoid)).groups, []);
   sqlite.close();
+});
+
+test('価格は選んだ販売条件の表示用円価格を使い、掲載制限や特別な条件があれば商品情報だけ返す', () => {
+  const preferred = { isBuyBoxWinner: true, availability: { type: 'PREORDER' },
+    price: { money: { amount: 13200, displayAmount: '￥13,200', currency: 'JPY' } } };
+  const secondary = { availability: { type: 'IN_STOCK' },
+    price: { money: { amount: 999, displayAmount: '￥999', currency: 'JPY' } } };
+  const withOffers = changes => groupAmazonProducts([item('B0HNJ5QK3D', 'アイカツフォン', 'PREORDER', {
+    offersV2: { listings: [secondary, { ...preferred, ...changes }] },
+  })], [])[0].items[0];
+
+  assert.equal(withOffers({}).price, '￥13,200');
+  assert.equal(withOffers({}).availability, 'preorder');
+  for (const changes of [
+    { violatesMAP: true },
+    { type: 'SUBSCRIBEAND_SAVE' },
+    { type: 'LIGHTNINGDEAL' },
+    { dealDetails: { accessType: 'PRIME_EXCLUSIVE' } },
+    { dealDetails: { endTime: '2026-12-02T03:00:00Z' } },
+    { price: { money: { ...preferred.price.money, currency: 'USD' } } },
+    { price: { money: { ...preferred.price.money, amount: null } } },
+    { price: { money: { ...preferred.price.money, displayAmount: '' } } },
+    { price: undefined },
+  ]) {
+    assert.equal(withOffers(changes).price, undefined);
+    assert.equal(withOffers(changes).availability, 'preorder');
+  }
 });
 
 test('商品取得は公式の日本向けエンドポイントで既存ASIN全件を一括取得し、認証を使い回して新着を検索する', async t => {
@@ -93,6 +124,8 @@ test('商品取得は公式の日本向けエンドポイントで既存ASIN全�
   assert.deepEqual(calls[1].body.itemIds, affiliateAsins);
   assert.equal(calls[1].body.condition, 'New');
   assert.equal(calls[2].body.sortBy, 'NewestArrivals');
+  assert.ok(calls[1].body.resources.includes('offersV2.listings.price'));
+  assert.deepEqual(calls[2].body.resources, calls[1].body.resources);
   assert.equal(calls[1].body.partnerTag, 'mczd-22');
   assert.equal(calls[1].headers['x-marketplace'], 'www.amazon.co.jp');
   assert.equal(calls[2].headers.Authorization, 'Bearer unit-test-only');

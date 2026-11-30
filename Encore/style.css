@@ -89,6 +89,7 @@ input[type=range] { accent-color:var(--accent); cursor:pointer; }
 .controller-footer { display:grid; gap:var(--play-banner-gap); flex-shrink:0; width:100%; container:play-product / inline-size; }
 .affiliate-product-label { flex-shrink:0; color:var(--muted); border:1px solid var(--line); border-radius:3px; padding:0 3px; font-size:10px; line-height:1.2; }
 .affiliate-disclosure { flex-shrink:0; padding:4px 12px max(4px,env(safe-area-inset-bottom)); color:var(--muted); font-size:11px; text-align:center; }
+@media(max-width:599px) { .affiliate-disclosure { font-size:10px; } }
 .main-actions { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px; container:play-actions / inline-size; }
 .action-button { border:1px solid var(--line); border-radius:10px; color:var(--text); background:var(--raised); min-height:44px; padding:9px 10px; display:inline-flex; align-items:center; justify-content:center; gap:7px; font-size:13px; white-space:nowrap; }
 .action-button svg { width:17px; height:17px; }
@@ -301,26 +302,39 @@ html.dialog-open,html.dialog-open body,.dialog-open .app-shell:fullscreen { over
   .product-card { flex-direction:column; align-items:stretch; gap:4px; }
   .product-card img { align-self:center; }
 }
-.play-product-placement { height:var(--play-banner-height); min-width:0; }
+.play-product-placement {
+  display:grid; grid-template-columns:auto minmax(0,1fr); gap:5px; height:var(--play-banner-height); min-width:0;
+}
+.play-product-meta.text-button {
+  display:grid; align-content:center; justify-items:start; gap:1px; padding:0;
+  font-size:9px; line-height:11px; white-space:nowrap; text-decoration:none;
+}
+.price-info-label { text-decoration:underline; }
 .play-product-placement .product-cards { height:100%; gap:6px; }
-.play-product-placement .product-card { flex-direction:row; align-items:center; gap:6px; padding:0 4px; }
+.play-product-placement .product-card { flex-direction:row; align-items:center; justify-content:center; gap:4px; padding:0 3px; }
 .play-product-placement .product-card img {
-  width:clamp(24px, calc(var(--play-banner-height) + 1px), 54px);
+  width:clamp(18px, calc(var(--play-banner-height) - 6px), 30px);
   height:calc(var(--play-banner-height) - 6px);
 }
-.play-product-placement .product-copy { gap:0; }
-.play-product-placement .product-name,.play-product-placement .product-source {
-  display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; line-height:11px;
-}
-.play-product-placement .product-name { font-size:11px; }
-.play-product-placement .product-source,.play-product-placement .affiliate-product-label { font-size:9px; }
+.product-price { font-size:11px; font-weight:650; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.play-product-placement .product-card:hover .product-price { text-decoration:underline; }
 .play-product-placement .product-fallback {
-  display:flex; height:100%; min-height:0; padding-inline:7px; border:1px solid var(--line);
+  grid-column:1/-1; display:flex; height:100%; min-height:0; padding-inline:7px; border:1px solid var(--line);
   border-radius:7px; background:var(--panel); font-size:11px;
 }
 @container play-product (width < 336px) {
+  .play-product-placement .product-cards > li:nth-child(n+3) { display:none; }
+}
+@container play-product (width < 234px) {
   .play-product-placement .product-cards > li:nth-child(n+2) { display:none; }
 }
+.product-price-dialog {
+  width:min(400px,calc(100% - 32px)); max-height:calc(100dvh - 24px); padding:16px;
+  color:var(--text); background:var(--panel); border:1px solid var(--line); border-radius:12px;
+}
+.product-price-dialog::backdrop { background:#0009; }
+.product-price-dialog h2 { margin:0; font-size:16px; }
+.product-price-dialog p { font-size:13px; line-height:1.6; }
 #shared-status { margin-left:auto; }
 .shared-service-error { flex-shrink:0; margin:0 0 8px; padding:6px 8px; border-inline-start:3px solid var(--red); border-radius:4px; background:var(--raised); color:var(--text); font-size:12px; }
 .library-results { flex:1; overflow-y:auto; min-height:0; padding:2px 4px 8px 2px; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:var(--line) transparent; }
