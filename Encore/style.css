@@ -305,36 +305,32 @@ html.dialog-open,html.dialog-open body,.dialog-open .app-shell:fullscreen { over
 .play-product-placement {
   display:grid; grid-template-columns:auto minmax(0,1fr); gap:5px; height:var(--play-banner-height); min-width:0;
 }
-.play-product-meta.text-button {
-  display:grid; align-content:center; justify-items:start; gap:1px; padding:0;
-  font-size:9px; line-height:11px; white-space:nowrap; text-decoration:none;
+.play-product-label {
+  display:grid; align-content:center; justify-items:start; gap:1px;
+  color:var(--muted); font-size:9px; line-height:11px; white-space:nowrap;
 }
-.price-info-label { text-decoration:underline; }
 .play-product-placement .product-cards { height:100%; gap:6px; }
-.play-product-placement .product-card { flex-direction:row; align-items:center; justify-content:center; gap:4px; padding:0 3px; }
+.play-product-placement .product-card {
+  flex-direction:row; justify-content:center; padding:2px; overflow:hidden;
+}
+.play-product-placement .product-card:hover { border-color:var(--accent); }
 .play-product-placement .product-card img {
-  width:clamp(18px, calc(var(--play-banner-height) - 6px), 30px);
+  width:100%; max-width:calc(var(--play-banner-height) * 1.65);
   height:calc(var(--play-banner-height) - 6px);
 }
-.product-price { font-size:11px; font-weight:650; font-variant-numeric:tabular-nums; white-space:nowrap; }
-.play-product-placement .product-card:hover .product-price { text-decoration:underline; }
 .play-product-placement .product-fallback {
   grid-column:1/-1; display:flex; height:100%; min-height:0; padding-inline:7px; border:1px solid var(--line);
   border-radius:7px; background:var(--panel); font-size:11px;
 }
-@container play-product (width < 336px) {
+@container play-product (width < 340px) {
+  .play-product-placement .product-cards > li:nth-child(n+4) { display:none; }
+}
+@container play-product (width < 264px) {
   .play-product-placement .product-cards > li:nth-child(n+3) { display:none; }
 }
-@container play-product (width < 234px) {
+@container play-product (width < 188px) {
   .play-product-placement .product-cards > li:nth-child(n+2) { display:none; }
 }
-.product-price-dialog {
-  width:min(400px,calc(100% - 32px)); max-height:calc(100dvh - 24px); padding:16px;
-  color:var(--text); background:var(--panel); border:1px solid var(--line); border-radius:12px;
-}
-.product-price-dialog::backdrop { background:#0009; }
-.product-price-dialog h2 { margin:0; font-size:16px; }
-.product-price-dialog p { font-size:13px; line-height:1.6; }
 #shared-status { margin-left:auto; }
 .shared-service-error { flex-shrink:0; margin:0 0 8px; padding:6px 8px; border-inline-start:3px solid var(--red); border-radius:4px; background:var(--raised); color:var(--text); font-size:12px; }
 .library-results { flex:1; overflow-y:auto; min-height:0; padding:2px 4px 8px 2px; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:var(--line) transparent; }

@@ -198,15 +198,8 @@ $('favorite-current').addEventListener('click', () => toggleFavorite(currentId))
 
 const libraryDialog = $('library-dialog');
 const settingsDialog = $('settings-dialog');
-const productPriceDialog = $('product-price-dialog');
 const placement = $('library-product-placement');
-const productPlacements = createProductPlacements({
-  play: $('play-product-placement'), library: placement, priceUpdated: $('product-price-updated'),
-});
-$('open-product-price-info').addEventListener('click', () => {
-  clearPads();
-  productPriceDialog.showModal();
-});
+const productPlacements = createProductPlacements({ play: $('play-product-placement'), library: placement });
 productPlacements.setActive(true);
 const twoSongColumns = matchMedia('(min-width: 1100px)');
 twoSongColumns.addEventListener('change', () => {
@@ -1303,7 +1296,7 @@ padArea.addEventListener('click', event => {
 function isEditing(element) { return element instanceof Element && Boolean(element.closest('input, textarea, select, [contenteditable="true"]')); }
 document.addEventListener('keydown', event => {
   const key = event.key.toLowerCase();
-  if (!padInput.hasKey(key) || panelId || productPriceDialog.open || event.ctrlKey || event.altKey || event.metaKey || isEditing(event.target)) return;
+  if (!padInput.hasKey(key) || panelId || event.ctrlKey || event.altKey || event.metaKey || isEditing(event.target)) return;
   // Space/Enter must still activate a focused navigation or playback button.
   if ((key === ' ' || key === 'enter') && event.target.closest?.('a, button:not([data-pad])')) return;
   event.preventDefault();

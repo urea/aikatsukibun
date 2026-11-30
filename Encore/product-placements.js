@@ -1,9 +1,6 @@
 const refreshInterval = 5 * 60_000;
-const priceTimestamp = new Intl.DateTimeFormat('ja-JP', {
-  timeZone: 'Asia/Tokyo', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-});
 
-function productCard(product, showPrice) {
+function productCard(product, onMissingImage) {
   const item = document.createElement('li');
   const link = document.createElement('a');
   link.className = 'product-card';
@@ -19,17 +16,20 @@ function productCard(product, showPrice) {
   image.loading = 'lazy';
   image.decoding = 'async';
   image.referrerPolicy = 'no-referrer';
-  image.addEventListener('error', () => { image.hidden = true; });
+  image.addEventListener('error', () => {
+    if (onMissingImage) {
+      item.remove();
+      onMissingImage();
+    } else {
+      image.hidden = true;
+    }
+  });
   image.src = product.imageUrl;
   item.append(link);
   link.append(image);
 
-  if (showPrice) {
-    const price = document.createElement('span');
-    price.className = 'product-price';
-    price.textContent = product.price;
-    link.setAttribute('aria-label', `${product.title} ${product.price}（Amazon、新しいタブで開く）`);
-    link.append(price);
+  if (onMissingImage) {
+    link.setAttribute('aria-label', `${product.title}をAmazonで見る（新しいタブで開く）`);
     return item;
   }
   const copy = document.createElement('span');
@@ -48,13 +48,18 @@ function productCard(product, showPrice) {
   return item;
 }
 
-function renderProducts(placement, products, showPrice = false) {
+function renderProducts(placement, products) {
   const cards = placement.querySelector('.product-cards');
   const fallback = placement.querySelector('.product-fallback');
+  const label = placement.querySelector('.play-product-label');
   const focused = placement.contains(document.activeElement) ? document.activeElement : null;
-  cards.replaceChildren(...products.map(product => productCard(product, showPrice)));
-  fallback.hidden = products.length > 0;
-  cards.hidden = !fallback.hidden;
+  function updateVisibility() {
+    cards.hidden = !cards.childElementCount;
+    fallback.hidden = !cards.hidden;
+    if (label) label.hidden = cards.hidden;
+  }
+  cards.replaceChildren(...products.map(product => productCard(product, label ? updateVisibility : null)));
+  updateVisibility();
   if (focused) {
     const links = [...cards.querySelectorAll('a')].filter(link => link.getClientRects().length);
     const next = links.find(link => link.dataset.asin === focused.dataset.asin) ?? links[0] ?? fallback;
@@ -62,12 +67,10 @@ function renderProducts(placement, products, showPrice = false) {
   }
 }
 
-export function createProductPlacements({ play, library, priceUpdated }) {
-  const priceMeta = play.querySelector('.play-product-meta');
+export function createProductPlacements({ play, library }) {
   let expiresAt = 0;
   let lastCheck = 0;
   let products = [];
-  let pricedProducts = [];
   let playAsin;
   let active = false;
   let pending = false;
@@ -76,32 +79,21 @@ export function createProductPlacements({ play, library, priceUpdated }) {
 
   function displayPlayProducts(featured) {
     playAsin = featured?.asin;
-    const others = pricedProducts.filter(product => product.asin !== playAsin);
-    priceMeta.hidden = !featured;
-    renderProducts(play, featured ? [featured, ...others.slice(0, 2)] : [], true);
+    const others = products.filter(product => product.asin !== playAsin);
+    renderProducts(play, featured ? [featured, ...others.slice(0, 3)] : []);
   }
 
   function rotatePlayProduct() {
-    const candidates = pricedProducts.length > 1 ? pricedProducts.filter(product => product.asin !== playAsin) : pricedProducts;
+    const candidates = products.length > 1 ? products.filter(product => product.asin !== playAsin) : products;
     displayPlayProducts(candidates[Math.floor(Math.random() * candidates.length)]);
   }
 
-  function display(nextProducts, fetchedAt) {
-    const canShowPrice = Number.isFinite(fetchedAt) && fetchedAt > 0 && fetchedAt < expiresAt;
-    if (canShowPrice) {
-      const date = new Date(fetchedAt);
-      priceUpdated.dateTime = date.toISOString();
-      priceUpdated.textContent = `${priceTimestamp.format(date)}（日本時間）`;
-    }
-    const nextPricedProducts = canShowPrice ? nextProducts.filter(product => typeof product.price === 'string' && product.price.trim()) : [];
-    if (JSON.stringify(nextPricedProducts) !== JSON.stringify(pricedProducts)) {
-      pricedProducts = nextPricedProducts;
-      const current = pricedProducts.find(product => product.asin === playAsin);
-      if (current) displayPlayProducts(current);
-      else rotatePlayProduct();
-    }
+  function display(nextProducts) {
     if (JSON.stringify(nextProducts) === JSON.stringify(products)) return;
     products = nextProducts;
+    const current = products.find(product => product.asin === playAsin);
+    if (current) displayPlayProducts(current);
+    else rotatePlayProduct();
     renderProducts(library, products);
   }
 
@@ -126,14 +118,14 @@ export function createProductPlacements({ play, library, priceUpdated }) {
       const items = new Map();
       if (Number.isFinite(remaining) && remaining > 0) {
         for (const group of catalog.groups) {
-          for (const product of group.items) {
-            if (!items.has(product.asin)) items.set(product.asin, product);
+          for (const { asin, href, title, imageUrl, availability } of group.items) {
+            if (!items.has(asin)) items.set(asin, { asin, href, title, imageUrl, availability });
           }
         }
       }
       clearTimeout(expiryTimer);
       expiresAt = items.size ? catalog.expiresAt : 0;
-      display([...items.values()].slice(0, 6), catalog.fetchedAt);
+      display([...items.values()].slice(0, 6));
       if (expiresAt) expiryTimer = setTimeout(() => refresh(true), remaining);
     } catch {
       // Keep a valid response until its original expiry; the song list is independent.
