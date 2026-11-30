@@ -16,6 +16,7 @@ import { readSharedVideoId, buildXShareUrl } from './share.js';
 import { normalizeLibrarySort, sortVideoIds } from './library-sort.js';
 import { createPlaybackSession } from './playback-session.js';
 import { pickAffiliateProduct } from './affiliate-products.js';
+import { createLibraryProducts } from './library-products.js';
 import { CONTROLLER_LAYOUTS, getControllerLayout, renderControllerPads } from './controller-layouts.js';
 
 const $ = id => document.getElementById(id);
@@ -198,6 +199,12 @@ $('favorite-current').addEventListener('click', () => toggleFavorite(currentId))
 
 const libraryDialog = $('library-dialog');
 const settingsDialog = $('settings-dialog');
+const placement = $('library-product-placement');
+const libraryProducts = createLibraryProducts(placement);
+const twoSongColumns = matchMedia('(min-width: 1100px)');
+twoSongColumns.addEventListener('change', () => {
+  if (panelId === 'library-panel') renderLibrary();
+});
 let previousAffiliateAsin;
 const affiliateBanners = [...document.querySelectorAll('.affiliate-product')].map(link => {
   const image = link.querySelector('img');
@@ -222,6 +229,7 @@ function showAffiliateProduct() {
 showAffiliateProduct();
 
 function closePanel() {
+  libraryProducts.setActive(false);
   panelVersion++;
   document.querySelectorAll('.side-panel').forEach(panel => { panel.hidden = true; });
   $('open-library').setAttribute('aria-expanded', 'false');
@@ -235,6 +243,7 @@ function closePanel() {
 }
 function openPanel(id, opener) {
   clearPads();
+  if (id !== 'library-panel') libraryProducts.setActive(false);
   if (!panelId) panelOpener = opener || document.activeElement;
   panelId = id;
   panelVersion++;
@@ -325,7 +334,9 @@ function renderLibrary() {
   $('video-sort-default').textContent = libraryTab === 'favorites' ? 'お気に入り登録順' : libraryTab === 'history' ? '再生順' : '投稿順';
   const visibleIds = new Set(matching);
   for (const [id, entry] of rows) if (!visibleIds.has(id)) entry.row.remove();
-  matching.forEach((id, index) => {
+  const list = $('video-list');
+  let nextRow = list.firstElementChild;
+  matching.forEach(id => {
     const entry = rowFor(id);
     const sourceId = youtubeIdFor(id);
     if (sourceId) entry.image.src = `https://i.ytimg.com/vi/${sourceId}/mqdefault.jpg`;
@@ -344,9 +355,23 @@ function renderLibrary() {
     entry.edit.hidden = !hasEditableVideo(id);
     entry.edit.setAttribute('aria-label', `${displayTitle(titleFor(id))}の情報を編集`);
     // メタデータの更新時も、フォーカスとスクロール位置を保つ。
-    const expected = $('video-list').children[index];
-    if (expected !== entry.row) $('video-list').insertBefore(entry.row, expected || null);
+    if (nextRow === placement) nextRow = nextRow.nextElementSibling;
+    if (nextRow !== entry.row) list.insertBefore(entry.row, nextRow);
+    nextRow = entry.row.nextElementSibling;
   });
+  if (matching.length) {
+    const after = Math.min(matching.length, twoSongColumns.matches ? 4 : 3);
+    const anchor = rows.get(matching[after - 1]).row;
+    if (anchor.nextElementSibling !== placement) {
+      const focused = placement.contains(document.activeElement) ? document.activeElement : null;
+      anchor.after(placement);
+      if (focused?.getClientRects().length) focused.focus({ preventScroll: true });
+    }
+    placement.hidden = false;
+  } else {
+    placement.remove();
+  }
+  libraryProducts.setActive(matching.length > 0 && panelId === 'library-panel');
   $('library-count').textContent = `${matching.length}曲${query ? ` / ${ids.length}曲` : ''}`;
   $('library-empty').hidden = matching.length > 0;
   $('library-empty').textContent = query ? '見つかりませんでした。別のキーワードを試してください。' : 'この分類に表示できる動画がありません。';

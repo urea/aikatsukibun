@@ -39,6 +39,8 @@ const products = [
 
 const imageBase = 'https://m.media-amazon.com/images/W/BW_MEDIAX_AVIF_MEASUREMENT_1306696-T4/images/I/';
 
+export const affiliateAsins = products.map(product => product.asin);
+
 export function pickAffiliateProduct(previousAsin, random = Math.random) {
   const candidates = products.length > 1 ? products.filter(product => product.asin !== previousAsin) : products;
   const product = candidates[Math.floor(random() * candidates.length)];

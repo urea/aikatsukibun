@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { defineConfig, loadEnv } from 'vite';
 import { createSharedVideosHandler } from './server/shared-videos.js';
 import { createConfiguredStore, rateLimitSaltFor } from './server/configured-store.js';
+import { productClickResponse, productListResponse } from './server/amazon-api.js';
 import videoIds from './videos.json' with { type: 'json' };
 
 function externalAssets(baseUrl) {
@@ -64,8 +65,20 @@ export default defineConfig(({ command, mode }) => {
           rateLimitSalt: rateLimitSaltFor(env),
           getClientAddress: request => request.headers.get('x-encore-dev-address') || 'local',
         });
-        server.middlewares.use('/api/videos', async (request, response, next) => {
-          if (request.url?.split('?')[0] !== '/' && request.url?.split('?')[0] !== '') return next();
+        const routes = new Map([
+          ['/videos', { handle: handler }],
+          ['/amazon-products', { method: 'GET', handle: () => productListResponse(env) }],
+          ['/amazon-product-click', { method: 'POST', handle: request => productClickResponse(request, env, { localOnly: true }) }],
+        ]);
+        server.middlewares.use('/api', async (request, response, next) => {
+          const path = (request.url || '').split('?')[0].replace(/\/$/, '');
+          const route = routes.get(path);
+          if (!route) return next();
+          if (route.method && request.method !== route.method) {
+            response.writeHead(405, { Allow: route.method });
+            response.end();
+            return;
+          }
           try {
             const chunks = [];
             let size = 0;
@@ -84,7 +97,7 @@ export default defineConfig(({ command, mode }) => {
             const method = request.method || 'GET';
             const queryIndex = request.url?.indexOf('?') ?? -1;
             const query = queryIndex < 0 ? '' : request.url.slice(queryIndex);
-            const result = await handler(new Request(`http://${request.headers.host}/api/videos${query}`, {
+            const result = await route.handle(new Request(`http://${request.headers.host}/api${path}${query}`, {
               method, headers, ...(method === 'GET' || method === 'HEAD' ? {} : { body: Buffer.concat(chunks) }),
             }));
             response.writeHead(result.status, Object.fromEntries(result.headers));

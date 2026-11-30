@@ -15,7 +15,7 @@ function createCaller(url, token, path, fetchImpl) {
     throw new Error('D1 Worker token is required');
   }
   const endpoint = new URL(path, origin).href;
-  return async (method, args = []) => {
+  return async (method, args = [], timeout = 8000) => {
     let response;
     let body;
     try {
@@ -23,7 +23,7 @@ function createCaller(url, token, path, fetchImpl) {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify({ method, args }),
-        signal: AbortSignal.timeout(8000),
+        signal: AbortSignal.timeout(timeout),
         redirect: 'error',
       });
       body = await response.text();
@@ -46,6 +46,8 @@ function createCaller(url, token, path, fetchImpl) {
 export function createD1Client(url, token, { fetchImpl = globalThis.fetch } = {}) {
   const call = createCaller(url, token, '/store', fetchImpl);
   return {
+    getAmazonProducts: () => call('getAmazonProducts', [], 45_000),
+    recordAmazonClick: () => call('recordAmazonClick'),
     listPublication: () => call('listPublication'),
     publishR2Snapshot: () => call('publishR2Snapshot'),
     listVideos: () => call('listVideos'),

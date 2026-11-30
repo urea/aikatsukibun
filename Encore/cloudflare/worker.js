@@ -2,6 +2,7 @@ import { isEntryId, isVideoCategory, isVideoId, normalizeVideoMetadata, videoIdF
 import { createD1Store } from '../server/d1-store.js';
 import { createD1ModerationStore } from '../server/d1-moderation.js';
 import { publishR2Snapshot } from './publication-r2.js';
+import { getAmazonProducts, recordAmazonClick } from './amazon-store.js';
 
 const MAX_CALL_BYTES = 16 * 1024;
 const encoder = new TextEncoder();
@@ -43,6 +44,8 @@ function accepts(args, ...validators) {
 }
 
 const storeOperations = {
+  getAmazonProducts: args => accepts(args),
+  recordAmazonClick: args => accepts(args),
   listPublication: args => accepts(args),
   publishR2Snapshot: args => accepts(args),
   listVideos: args => accepts(args),
@@ -126,6 +129,11 @@ export default {
     }
 
     try {
+      if (call.method === 'getAmazonProducts') return json(200, { result: await getAmazonProducts(env) });
+      if (call.method === 'recordAmazonClick') {
+        await recordAmazonClick(env.ENCORE_DB);
+        return json(200, { result: true });
+      }
       const store = admin ? createD1ModerationStore(env.ENCORE_DB) : createD1Store(env.ENCORE_DB);
       if (call.method === 'publishR2Snapshot') {
         if (!env.ENCORE_PUBLICATION) return json(503, { error: 'snapshot_unavailable' });
