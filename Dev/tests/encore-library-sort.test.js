@@ -2,9 +2,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { normalizeLibrarySort, sortVideoIds } from '../../Encore/library-sort.js';
 
-test('並び替え設定は投稿順が既定で、曲名・難易度順だけを追加で許可する', () => {
+test('並び替え設定は投稿順が既定で、曲名・難易度順とYouTube公開日順を許可する', () => {
+  assert.equal(normalizeLibrarySort('youtube-date'), 'youtube-date');
   assert.equal(normalizeLibrarySort('song-difficulty'), 'song-difficulty');
   for (const value of ['posted', undefined, null, '', 'unknown', 1, {}, ['song-difficulty']]) assert.equal(normalizeLibrarySort(value), 'posted');
+});
+
+test('YouTube公開日順は新しい順、同じ動画の区間と未取得の動画はそれぞれ元の順を保つ', () => {
+  const ids = Object.freeze(['missing', 'older', 'clip2', 'other', 'clip1']);
+  const times = { older: 123, clip1: 456, clip2: 456 };
+  assert.deepEqual(sortVideoIds(ids, 'youtube-date', null, id => times[id]), ['clip2', 'clip1', 'older', 'missing', 'other']);
+  assert.deepEqual(sortVideoIds(ids, 'youtube-date'), ids);
 });
 
 test('投稿順は入力順と重複を保持し、メタデータを取得せず配列をコピーする', () => {

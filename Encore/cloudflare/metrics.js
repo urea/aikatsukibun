@@ -1,3 +1,4 @@
+import { syncDates, readDates } from './youtube-dates.js';
 import { isEntryId } from '../model.js';
 import defaultIds from '../videos.json' with { type: 'json' };
 
@@ -64,7 +65,7 @@ export async function metrics(db, event, now = Date.now()) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const origin = request.headers.get('Origin');
     const url = new URL(request.url);
     if (url.pathname !== '/metrics') return new Response(null, { status: 404 });
@@ -94,6 +95,13 @@ export default {
     } else if (request.method !== 'GET') return error(405);
     try {
       const data = await metrics(env.ENCORE_DB, event);
+      if (data && !event && env.YOUTUBE_API_KEY) {
+        try {
+          const { dates, syncDue } = await readDates(env.ENCORE_DB);
+          data.dates = dates;
+          if (syncDue) ctx.waitUntil(syncDates(env));
+        } catch { console.warn('YouTube dates unavailable'); }
+      }
       return data ? Response.json(data, { headers }) : error(404);
     } catch {
       return error(503);

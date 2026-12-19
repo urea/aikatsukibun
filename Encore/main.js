@@ -35,6 +35,10 @@ playAreaObserver.observe(playbackControls, { box: 'border-box' });
 
 const production = import.meta.env.PROD && location.hostname === 'aikatsu-encore-kibun.vercel.app';
 const metricsUrl = production ? 'https://aikatsu-encore-metrics.urea-regist.workers.dev/metrics' : import.meta.env.DEV && import.meta.env.VITE_METRICS_URL;
+const youtubeDateFormat = new Intl.DateTimeFormat('ja-JP', { timeZone: 'Asia/Tokyo', year: 'numeric', month: '2-digit', day: '2-digit' });
+let youtubeDates = new Map();
+const youtubeTimeFor = id => youtubeDates.get(youtubeIdFor(id));
+
 let playCounts;
 let metricsUpdatedAt = 0;
 let pendingMetrics = Promise.resolve();
@@ -62,6 +66,11 @@ function updateMetrics(event) {
     if (data.byVideo) {
       playCounts = new Map(Object.entries(data.byVideo));
       metricsUpdatedAt = Date.now();
+      if (data.dates) {
+        youtubeDates = new Map(Object.entries(data.dates).map(([id,date]) => [id,Date.parse(date)])
+          .filter(([id,time]) => isVideoId(id) && Number.isFinite(time)));
+        if (panelId === 'library-panel') renderLibrary();
+      }
     } else if (data.id) {
       playCounts?.set(data.id, data.count);
     }
@@ -164,6 +173,10 @@ function detailsFor(id) {
 }
 function renderDetails(container, id, { authorOnly = false, library = false } = {}) {
   const fields = detailsFor(id).filter(([label]) => authorOnly ? label === '投稿者' : !library || label !== '投稿者');
+  if (library) {
+    const time = youtubeTimeFor(id);
+    if (time !== undefined) fields.push(['YouTube公開日', youtubeDateFormat.format(time)]);
+  }
   container.replaceChildren();
   container.hidden = fields.length === 0;
   for (const [label, value] of fields) {
@@ -362,7 +375,7 @@ function renderLibrary() {
     .filter(id => !isWithdrawn(id) && categoryFor(id) === settings.libraryCategory);
   const query = $('video-search').value.normalize('NFKC').toLocaleLowerCase().trim();
   const filtered = query ? ids.filter(id => `${titleFor(id)} ${detailsFor(id).map(([, value]) => value).join(' ')} ${id}`.normalize('NFKC').toLocaleLowerCase().includes(query)) : ids;
-  const matching = sortVideoIds(filtered, librarySort, id => metadata.get(id));
+  const matching = sortVideoIds(filtered, librarySort, id => metadata.get(id), youtubeTimeFor);
   $('video-sort-default').textContent = libraryTab === 'favorites' ? 'お気に入り登録順' : libraryTab === 'history' ? '再生順' : '投稿順';
   const visibleIds = new Set(matching);
   for (const [id, entry] of rows) if (!visibleIds.has(id)) entry.row.remove();

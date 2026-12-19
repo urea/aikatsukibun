@@ -55,6 +55,7 @@ function playerHarness(data = clip, entryId = id) {
     metadata: { get: key => entries.get(key) }, settings: normalizeSettings({}), SETTINGS_KEY: 'test-settings',
     rangeFor: key => getPlaybackRange(entries.get(key), player.duration), getClipPosition, seekTimeForPercent, youtubeVideoOptions, isVideoId, isEntryId, formatTime, displayTitle,
     playbackSession, youtubeIdFor: key => videoIdFor(key, entries.get(key)),
+    updateMetrics: event => { assert.equal(event.type, "play"); assert.ok(event.id); },
     hasEditableVideo: key => entries.has(key),
     allIds: () => [...entries.keys()], publishedIds: () => [id], isWithdrawn: () => false, pendingSharedVideoId: null,
     titleFor: key => entries.get(key)?.title || `動画 (${key})`, renderDetails: () => {}, updateFavorite: () => {},
