@@ -52,6 +52,7 @@ function updateMetrics(event) {
     });
     if (!response.ok) throw new Error('Counts unavailable');
     const data = await response.json();
+    $('counts-start').textContent = data.firstDay?.replaceAll('-', '/') ?? '—';
     $('visits-yesterday').textContent = formatCount(data.yesterday);
     $('visits-today').textContent = formatCount(data.today);
     $('visits-total').textContent = formatCount(data.total);
@@ -69,6 +70,7 @@ function updateMetrics(event) {
     metricsUpdatedAt = 0;
     playCounts = null;
     document.querySelectorAll('.library-counts b').forEach(node => { node.textContent = '—'; });
+    $('counts-start').textContent = '—';
     if (panelId === 'library-panel') updateRowCounts();
   });
 }

@@ -47,6 +47,7 @@ export async function metrics(db, event, now = Date.now()) {
   const previous = rows.get(yesterday);
   const trackedYesterday = all && all.first_day <= yesterday;
   const result = {
+    firstDay: all?.first_day ?? null,
     today: rows.get(today)?.visits ?? 0,
     yesterday: trackedYesterday ? previous?.visits ?? 0 : null,
     total: all?.visits ?? 0,

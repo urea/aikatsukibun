@@ -331,6 +331,7 @@ html.dialog-open,html.dialog-open body,.dialog-open .app-shell:fullscreen { over
 .library-counts { display:flex; flex-wrap:wrap; gap:3px 24px; margin:0 0 8px; padding:5px 10px; background:var(--panel); border:1px solid var(--line); border-radius:8px; color:var(--muted); font-size:12px; font-variant-numeric:tabular-nums; }
 .library-counts > div { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 12px; }
 .library-counts strong { color:var(--accent); }
+.counts-start { margin-left:auto; align-self:center; font-size:11px; }
 .library-counts span { white-space:nowrap; }
 .library-counts b { color:var(--text); font-weight:600; }
 .video-plays { display:block; margin-top:3px; color:var(--muted); font-size:11px; text-align:center; overflow-wrap:anywhere; }
