@@ -33,7 +33,47 @@ const playAreaObserver = new ResizeObserver(updatePlayAreaMeasurements);
 playAreaObserver.observe(disclosure, { box: 'border-box' });
 playAreaObserver.observe(playbackControls, { box: 'border-box' });
 
-if (import.meta.env.PROD && location.hostname === 'aikatsu-encore-kibun.vercel.app') {
+const production = import.meta.env.PROD && location.hostname === 'aikatsu-encore-kibun.vercel.app';
+const metricsUrl = production ? 'https://aikatsu-encore-metrics.urea-regist.workers.dev/metrics' : import.meta.env.DEV && import.meta.env.VITE_METRICS_URL;
+let playCounts;
+let metricsUpdatedAt = 0;
+let pendingMetrics = Promise.resolve();
+const formatCount = value => value?.toLocaleString('ja-JP') ?? '—';
+
+function updateMetrics(event) {
+  if (!metricsUrl) return;
+  // Wait for a just-started play to be counted before opening the library totals.
+  pendingMetrics = pendingMetrics.then(async () => {
+    if (!event && Date.now() - metricsUpdatedAt < 60000) return;
+    const response = await fetch(metricsUrl, {
+      method: event ? 'POST' : 'GET', body: event && JSON.stringify(event),
+      credentials: 'omit', referrerPolicy: 'no-referrer', keepalive: Boolean(event),
+      signal: AbortSignal.timeout(6000),
+    });
+    if (!response.ok) throw new Error('Counts unavailable');
+    const data = await response.json();
+    $('visits-yesterday').textContent = formatCount(data.yesterday);
+    $('visits-today').textContent = formatCount(data.today);
+    $('visits-total').textContent = formatCount(data.total);
+    $('plays-yesterday').textContent = formatCount(data.playsYesterday);
+    $('plays-today').textContent = formatCount(data.playsToday);
+    $('plays-total').textContent = formatCount(data.plays);
+    if (data.byVideo) {
+      playCounts = new Map(Object.entries(data.byVideo));
+      metricsUpdatedAt = Date.now();
+    } else if (data.id) {
+      playCounts?.set(data.id, data.count);
+    }
+    if (panelId === 'library-panel') updateRowCounts();
+  }).catch(() => {
+    metricsUpdatedAt = 0;
+    playCounts = null;
+    document.querySelectorAll('.library-counts b').forEach(node => { node.textContent = '—'; });
+    if (panelId === 'library-panel') updateRowCounts();
+  });
+}
+if (metricsUrl) updateMetrics({ type: 'visit' });
+if (production) {
   inject({ mode: 'production', disableAutoTrack: true });
   pageview({ path: location.pathname });
 }
@@ -233,6 +273,7 @@ function openPanel(id, opener) {
   $('open-settings').setAttribute('aria-expanded', String(!isLibrary));
   if (id === 'library-panel') {
     if (!libraryDialog.open) productPlacements.rotatePlayProduct();
+    updateMetrics();
     renderLibrary();
     hydrateMissingTitles();
     refreshSharedVideos();
@@ -267,6 +308,13 @@ document.querySelectorAll('[data-back]').forEach(button => button.addEventListen
 document.addEventListener('keydown', event => { if (event.key === 'Escape' && panelId) { event.preventDefault(); closePanel(); } });
 
 const rows = new Map();
+function updateRowCounts() {
+  const published = new Set(publishedIds());
+  for (const [id, entry] of rows) {
+    entry.plays.hidden = !published.has(id);
+    entry.plays.textContent = `${playCounts ? formatCount(playCounts.get(id) ?? 0) : '—'} 回再生`;
+  }
+}
 function rowFor(id) {
   if (rows.has(id)) return rows.get(id);
   const row = document.createElement('li');
@@ -285,8 +333,13 @@ function rowFor(id) {
   details.id = `song-details-${id}`;
   const author = document.createElement('dl'); author.className = 'song-details video-details video-author';
   author.id = `song-author-${id}`;
-  select.setAttribute('aria-describedby', `${details.id} ${author.id}`);
-  heading.append(title, state); words.append(heading, details, subtitle); select.append(image, words);
+  const preview = document.createElement('span');
+  const plays = document.createElement('span');
+  plays.className = 'video-plays';
+  plays.id = `song-plays-${id}`;
+  preview.append(image, plays);
+  select.setAttribute('aria-describedby', `${details.id} ${author.id} ${plays.id}`);
+  heading.append(title, state); words.append(heading, details, subtitle); select.append(preview, words);
   select.addEventListener('click', () => selectVideo(id));
   const favorite = document.createElement('button');
   favorite.type = 'button'; favorite.className = 'icon-button'; favorite.innerHTML = icon('star');
@@ -298,7 +351,7 @@ function rowFor(id) {
   actions.append(favorite, edit);
   // 投稿者リンクは再生ボタンの外に置き、リンク操作で選曲されないようにする。
   row.append(select, actions, author);
-  const entry = { row, select, image, title, state, details, author, subtitle, favorite, edit };
+  const entry = { row, select, image, plays, title, state, details, author, subtitle, favorite, edit };
   rows.set(id, entry);
   return entry;
 }
@@ -336,6 +389,7 @@ function renderLibrary() {
     if (nextRow !== entry.row) list.insertBefore(entry.row, nextRow);
     nextRow = entry.row.nextElementSibling;
   });
+  updateRowCounts();
   if (matching.length) {
     const after = Math.min(matching.length, twoSongColumns.matches ? 4 : 3);
     const anchor = rows.get(matching[after - 1]).row;
@@ -506,7 +560,11 @@ async function refreshSharedVideos({ fresh = false } = {}) {
   })();
   return sharedLoading;
 }
-$('retry-shared').addEventListener('click', () => refreshSharedVideos({ fresh: true }));
+$('retry-shared').addEventListener('click', () => {
+  metricsUpdatedAt = 0;
+  updateMetrics();
+  refreshSharedVideos({ fresh: true });
+});
 let hydrating = false;
 async function hydrateMissingTitles() {
   if (hydrating) return;
@@ -838,6 +896,7 @@ function iframeUrl(id) {
 }
 function setStatus(message) { $('playback-status').textContent = message; }
 function finishClip() {
+  lastRecordedId = null;
   clipEnded = true;
   player.pauseVideo();
   setIcon($('play-toggle'), 'replay');
@@ -912,6 +971,7 @@ $('play-toggle').addEventListener('click', () => {
   if (!playerReady || !youtubeIdFor(currentId)) return;
   if (player.getPlayerState() === 1) player.pauseVideo();
   else if (clipEnded || player.getPlayerState() === 0) {
+    lastRecordedId = null;
     clipEnded = false;
     requestPlayback(youtubeVideoOptions(currentId, metadata.get(currentId)), true);
   } else player.playVideo();
@@ -948,6 +1008,7 @@ $('seek').addEventListener('blur', () => { seeking = false; });
 $('retry-player').addEventListener('click', () => location.reload());
 $('replay').addEventListener('click', () => {
   if (!youtubeIdFor(currentId)) return;
+  lastRecordedId = null;
   playerRestore = null;
   clipEnded = false;
   if (playerReady) requestPlayback(youtubeVideoOptions(currentId, metadata.get(currentId)), true);
@@ -1056,7 +1117,10 @@ function onPlayerStateChange(event) {
   }
   if (!playbackSession.accept(currentId, event.target.getVideoData()?.video_id, state, event.target.getCurrentTime(), { native: true })) return;
   if (state === 0 && player.getCurrentTime() < Math.min(rangeFor(currentId).end, player.getDuration() || Infinity) - 1) return;
-  if (state === 0) clipEnded = true;
+  if (state === 0) {
+    clipEnded = true;
+    lastRecordedId = null;
+  }
   if (state === 1) clipEnded = false;
   if (state === 2 && clipEnded && player.getCurrentTime() < rangeFor(currentId).end - 0.1) clipEnded = false;
   const finished = clipEnded || state === 0;
@@ -1072,6 +1136,7 @@ function onPlayerStateChange(event) {
     const playingId = player.getVideoData()?.video_id;
     if (playingId === youtubeIdFor(currentId) && lastRecordedId !== currentId) {
       lastRecordedId = currentId;
+      if (publishedIds().includes(currentId)) updateMetrics({ type: 'play', id: currentId });
       history = [currentId, ...history.filter(id => id !== currentId)].slice(0, 30);
       save('hist_ids', history);
       if (panelId === 'library-panel' && libraryTab === 'history') renderLibrary();
@@ -1123,6 +1188,9 @@ setInterval(() => {
     const time = player.getCurrentTime();
     if (metadata.get(currentId)?.endSeconds && time >= position.end) {
       finishClip();
+    } else if (lastRecordedId !== currentId) {
+      // 選曲直後の再生通知が早すぎた場合は、再生位置が確定してから記録する。
+      onPlayerStateChange({ data: 1, target: player });
     } else restoreClipStart(time);
   }
   // YouTube本体で変更した音量も、アプリ側の設定に反映する。

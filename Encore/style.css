@@ -328,6 +328,12 @@ html.dialog-open,html.dialog-open body,.dialog-open .app-shell:fullscreen { over
 #shared-status { margin-left:auto; }
 .shared-service-error { flex-shrink:0; margin:0 0 8px; padding:6px 8px; border-inline-start:3px solid var(--red); border-radius:4px; background:var(--raised); color:var(--text); font-size:12px; }
 .library-results { flex:1; overflow-y:auto; min-height:0; padding:2px 4px 8px 2px; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:var(--line) transparent; }
+.library-counts { display:flex; flex-wrap:wrap; gap:3px 24px; margin:0 0 8px; padding:5px 10px; background:var(--panel); border:1px solid var(--line); border-radius:8px; color:var(--muted); font-size:12px; font-variant-numeric:tabular-nums; }
+.library-counts > div { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 12px; }
+.library-counts strong { color:var(--accent); }
+.library-counts span { white-space:nowrap; }
+.library-counts b { color:var(--text); font-weight:600; }
+.video-plays { display:block; margin-top:3px; color:var(--muted); font-size:11px; text-align:center; overflow-wrap:anywhere; }
 .video-list { display:grid; grid-template-columns:minmax(0,1fr); align-items:start; gap:8px; list-style:none; margin:0; padding:0; }
 .video-row { display:grid; grid-template-columns:minmax(0,1fr) 44px; align-items:start; min-width:0; border:1px solid var(--line); border-radius:10px; background:var(--panel); }
 .video-row.is-current { border-color:var(--accent); background:var(--raised); }
