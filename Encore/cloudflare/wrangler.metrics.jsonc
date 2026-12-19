@@ -10,5 +10,21 @@
       "database_name": "aikatsu-encore-kibun-prod",
       "database_id": "00000000-0000-4000-8000-000000000001"
     }
+  ],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "TOTALS",
+        "class_name": "LibraryTotals"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": [
+        "LibraryTotals"
+      ]
+    }
   ]
 }

@@ -333,6 +333,9 @@ html.dialog-open,html.dialog-open body,.dialog-open .app-shell:fullscreen { over
 .library-counts strong { color:var(--accent); }
 .counts-start { margin-left:auto; align-self:center; font-size:11px; }
 .library-counts span { white-space:nowrap; }
+#counts-status { align-self:center; font-size:11px; white-space:normal; }
+#counts-status:empty { display:none; }
+#counts-status.warning { color:var(--text); }
 .library-counts b { color:var(--text); font-weight:600; }
 .video-plays { display:block; margin-top:3px; color:var(--muted); font-size:11px; text-align:center; overflow-wrap:anywhere; }
 .video-list { display:grid; grid-template-columns:minmax(0,1fr); align-items:start; gap:8px; list-style:none; margin:0; padding:0; }

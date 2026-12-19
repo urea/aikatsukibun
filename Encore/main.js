@@ -40,47 +40,96 @@ let youtubeDates = new Map();
 const youtubeTimeFor = id => youtubeDates.get(youtubeIdFor(id));
 
 let playCounts;
+const livePlayCounts = new Map();
 let metricsUpdatedAt = 0;
 let pendingMetrics = Promise.resolve();
 const formatCount = value => value?.toLocaleString('ja-JP') ?? '—';
+
+const metricsTime = new Intl.DateTimeFormat('ja-JP', { timeZone: 'Asia/Tokyo', month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit', hourCycle:'h23' });
+let summaryAt = 0;
+let snapshotAt = 0;
+let recordingFailed = false;
+let readFailed = false;
+let snapshotStale = false;
+let partialSnapshot = false;
+
+function showMetricsStatus() {
+  // 日付をまたいだ保存分を今日の実績として表示しない。
+  const today = youtubeDateFormat.format(Date.now()) === youtubeDateFormat.format(summaryAt);
+  if (summaryAt) {
+    for (const label of document.querySelectorAll('[data-count-day]')) {
+      const yesterday = label.dataset.countDay === 'yesterday';
+      label.textContent = today ? (yesterday ? '昨日' : '今日')
+        : metricsTime.format(summaryAt - (yesterday ? 86400000 : 0)).split(' ')[0];
+    }
+  }
+  const notes = [];
+  if (recordingFailed) notes.push('集計の記録に失敗');
+  if (readFailed) notes.push('集計の取得に失敗');
+  if (partialSnapshot) notes.push('全体のみ');
+  const time = snapshotAt || summaryAt;
+  if (time) {
+    const prefix = snapshotAt && summaryAt > snapshotAt && !partialSnapshot ? '曲別 ' : '';
+    notes.push(prefix + metricsTime.format(time) + (snapshotStale || readFailed ? ' 保存分' : ' 時点'));
+  }
+  $('counts-status').textContent = notes.join(' · ');
+  $('counts-status').classList.toggle('warning', recordingFailed || readFailed || snapshotStale || partialSnapshot);
+}
+
+function applySummary(data, time) {
+  // A cached GET must not replace a newer live POST summary.
+  if (time < summaryAt) return;
+  summaryAt = time;
+  $('counts-start').textContent = data.firstDay?.replaceAll('-', '/') ?? '—';
+  $('visits-yesterday').textContent = formatCount(data.yesterday);
+  $('visits-today').textContent = formatCount(data.today);
+  $('visits-total').textContent = formatCount(data.total);
+  $('plays-yesterday').textContent = formatCount(data.playsYesterday);
+  $('plays-today').textContent = formatCount(data.playsToday);
+  $('plays-total').textContent = formatCount(data.plays);
+}
 
 function updateMetrics(event) {
   if (!metricsUrl) return;
   // Wait for a just-started play to be counted before opening the library totals.
   pendingMetrics = pendingMetrics.then(async () => {
-    if (!event && Date.now() - metricsUpdatedAt < 60000) return;
+    if (!event && Date.now() - metricsUpdatedAt < 60000) return showMetricsStatus();
     const response = await fetch(metricsUrl, {
       method: event ? 'POST' : 'GET', body: event && JSON.stringify(event),
       credentials: 'omit', referrerPolicy: 'no-referrer', keepalive: Boolean(event),
       signal: AbortSignal.timeout(6000),
     });
+    if (event && response.status === 404) return;
     if (!response.ok) throw new Error('Counts unavailable');
     const data = await response.json();
-    $('counts-start').textContent = data.firstDay?.replaceAll('-', '/') ?? '—';
-    $('visits-yesterday').textContent = formatCount(data.yesterday);
-    $('visits-today').textContent = formatCount(data.today);
-    $('visits-total').textContent = formatCount(data.total);
-    $('plays-yesterday').textContent = formatCount(data.playsYesterday);
-    $('plays-today').textContent = formatCount(data.playsToday);
-    $('plays-total').textContent = formatCount(data.plays);
-    if (data.byVideo) {
-      playCounts = new Map(Object.entries(data.byVideo));
+    const time = Date.parse(data.asOf) || Date.now();
+    applySummary(data, time);
+    if (event) {
+      recordingFailed = false;
+      if (data.id) livePlayCounts.set(data.id, data.count);
+    } else {
+      readFailed = false;
       metricsUpdatedAt = Date.now();
-      if (data.dates) {
-        youtubeDates = new Map(Object.entries(data.dates).map(([id,date]) => [id,Date.parse(date)])
-          .filter(([id,time]) => isVideoId(id) && Number.isFinite(time)));
-        if (panelId === 'library-panel') renderLibrary();
+      if (time >= snapshotAt) {
+        snapshotAt = time;
+        snapshotStale = Boolean(data.stale);
+        partialSnapshot = Boolean(data.partial);
+        if (!data.partial && data.byVideo) {
+          playCounts = new Map(Object.entries(data.byVideo));
+        }
+        if (data.dates) {
+          youtubeDates = new Map(Object.entries(data.dates).map(([id,date]) => [id,Date.parse(date)])
+            .filter(([id,time]) => isVideoId(id) && Number.isFinite(time)));
+          if (panelId === 'library-panel') renderLibrary();
+        }
       }
-    } else if (data.id) {
-      playCounts?.set(data.id, data.count);
     }
+    showMetricsStatus();
     if (panelId === 'library-panel') updateRowCounts();
   }).catch(() => {
-    metricsUpdatedAt = 0;
-    playCounts = null;
-    document.querySelectorAll('.library-counts b').forEach(node => { node.textContent = '—'; });
-    $('counts-start').textContent = '—';
-    if (panelId === 'library-panel') updateRowCounts();
+    if (event) recordingFailed = true;
+    else readFailed = true;
+    showMetricsStatus();
   });
 }
 if (metricsUrl) updateMetrics({ type: 'visit' });
@@ -327,7 +376,10 @@ function updateRowCounts() {
   const published = new Set(publishedIds());
   for (const [id, entry] of rows) {
     entry.plays.hidden = !published.has(id);
-    entry.plays.textContent = `${playCounts ? formatCount(playCounts.get(id) ?? 0) : '—'} 回再生`;
+    // A play can be recorded before the first library snapshot arrives.
+    const live = livePlayCounts.get(id);
+    const count = playCounts ? Math.max(playCounts.get(id) ?? 0, live ?? 0) : live;
+    entry.plays.textContent = `${formatCount(count)} 回再生`;
   }
 }
 function rowFor(id) {

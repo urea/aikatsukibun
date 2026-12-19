@@ -48,6 +48,7 @@ export async function metrics(db, event, now = Date.now()) {
   const previous = rows.get(yesterday);
   const trackedYesterday = all && all.first_day <= yesterday;
   const result = {
+    asOf: new Date(now).toISOString(),
     firstDay: all?.first_day ?? null,
     today: rows.get(today)?.visits ?? 0,
     yesterday: trackedYesterday ? previous?.visits ?? 0 : null,
@@ -94,17 +95,72 @@ export default {
       if (!visit && !play) return error(400);
     } else if (request.method !== 'GET') return error(405);
     try {
-      const data = await metrics(env.ENCORE_DB, event);
-      if (data && !event && env.YOUTUBE_API_KEY) {
-        try {
-          const { dates, syncDue } = await readDates(env.ENCORE_DB);
-          data.dates = dates;
-          if (syncDue) ctx.waitUntil(syncDates(env));
-        } catch { console.warn('YouTube dates unavailable'); }
+      if (!event) {
+        const totals = env.TOTALS.get(env.TOTALS.idFromName('library'));
+        const result = await totals.fetch('https://internal/metrics');
+        return new Response(result.body, { status: result.status, headers: { ...headers, 'Content-Type': 'application/json' } });
       }
+      const data = await metrics(env.ENCORE_DB, event);
       return data ? Response.json(data, { headers }) : error(404);
     } catch {
       return error(503);
     }
   },
 };
+
+const minute = 60_000;
+// A single durable instance coordinates readers in every region. No per-client D1 fallback.
+export class LibraryTotals {
+  constructor(state, env) {
+    this.state = state;
+    this.env = env;
+  }
+
+  async fetch() {
+    if (!this.pending) {
+      this.pending = this.snapshot(Date.now()).finally(() => { this.pending = null; });
+    }
+    const data = await this.pending;
+    return data ? Response.json(data) : new Response(null, { status: 503 });
+  }
+
+  async snapshot(now) {
+    const { storage } = this.state;
+    const env = this.env;
+    const db = env.ENCORE_DB;
+    const saved = await storage.get('snapshot') || {};
+    let { counts, dates, datesAt = 0, retryAt = 0, failed = false } = saved;
+    const expired = !counts || now - Date.parse(counts.asOf) >= 15 * minute;
+    const datesDue = env.YOUTUBE_API_KEY && now - datesAt >= 5 * minute;
+    if (now >= retryAt && (expired || datesDue)) {
+      if (expired) {
+        try {
+          counts = await metrics(db, null, now);
+          failed = false;
+        } catch {
+          failed = true;
+          retryAt = now + 5 * minute;
+          console.warn('Serving saved library totals after D1 failure');
+        }
+      }
+      if (datesDue && !failed) {
+        try {
+          const result = await readDates(db, now);
+          dates = result.dates;
+          datesAt = now;
+          if (result.syncDue) this.state.waitUntil(syncDates(env, now));
+        } catch {
+          retryAt = now + 5 * minute;
+          console.warn('YouTube dates unavailable');
+        }
+      }
+      if (now - datesAt >= 1440 * minute) dates = undefined;
+      await storage.put('snapshot', { counts, dates, datesAt, retryAt, failed });
+    }
+    if (!counts) return null;
+    return {
+      ...counts, stale: failed || now - Date.parse(counts.asOf) >= 15 * minute,
+      dates: now - datesAt < 1440 * minute ? dates : undefined,
+    };
+  }
+}
