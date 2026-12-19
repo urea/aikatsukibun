@@ -68,7 +68,7 @@ npm.cmd run dev:encore -- --host 127.0.0.1 --port 18743 --strictPort
 
 省略した時刻は `startSeconds: null` / `endSeconds: null` として保存し、編集時は空欄に復元します。新規DBは `server/schema.sql`、既存DBは `server/migrations/20261012_optional_playback_bounds.sql` をトランザクションで適用します。この移行は時刻の制約だけを更新し、登録済みの動画データは変更しません。
 
-楽曲名・アイドルは公式一覧の候補から選択できます。アイドルには「マイキャラ」もあります。どちらも「自由入力」を選ぶと入力欄が現れ、候補にない名称をそのまま保存できます。候補データは `registration-options.js` にまとめ、2026-10-09時点の[公式アイドル一覧](https://dcd.aikatsu.com/encore/idol/)と[公式楽曲リスト](https://dcd.aikatsu.com/encore/pdf/music-list.pdf)から登録しています。候補の更新をしなくても、自由入力で新しい名称を追加できます。
+楽曲名・アイドルは公式一覧の候補から選択できます。アイドルには「マイキャラ」もあります。どちらも「自由入力」を選ぶと入力欄が現れ、候補にない名称をそのまま保存できます。候補データは `registration-options.js` にまとめ、[公式アイドル一覧](https://dcd.aikatsu.com/encore/idol/)と公式楽曲リストの[第1弾](https://dcd.aikatsu.com/encore/pdf/music-list.pdf)・[第2弾](https://dcd.aikatsu.com/encore/pdf/music-list02.pdf)から登録しています。配信開始日にかかわらず全曲を選択できます。
 
 モードは4種類と、不明な場合の「-」から選択します。「-」も追加・編集時に保存でき、選曲一覧とPC再生画面に同じ値を表示します。未選択のままの保存はできません。
 

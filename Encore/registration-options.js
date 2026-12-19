@@ -1,11 +1,22 @@
-// 公式一覧を2026-10-09に確認。候補にない名称は画面の「自由入力」で登録できる。
+// 候補にない名称は画面の「自由入力」で登録できる。
 // https://dcd.aikatsu.com/encore/idol/
 export const VIDEO_IDOLS = Object.freeze([
   '星宮 いちご',
   '霧矢 あおい',
   '紫吹 蘭',
-  '大空 あかり',
+  '有栖川 おとめ',
+  '神谷 しおん',
   '音城 ノエル',
+  '大空 あかり',
+  '氷上 スミレ',
+  '新条 ひなき',
+  '紅林 珠璃',
+  '黒沢 凛',
+  '天羽 まどか',
+  '大地 のの',
+  '白樺 リサ',
+  '藤原 みやび',
+  '服部 ユウ',
   '姫石 らき',
   'ハナ',
   '姫乃 みえる',
@@ -28,4 +39,21 @@ export const VIDEO_SONGS = Object.freeze([
   'HAPPY∞アイカツ！',
   '満開！エリオント',
   'Du-Du-Wa DO IT!!',
+
+  // https://dcd.aikatsu.com/encore/pdf/music-list02.pdf
+  'Signalize!',
+  'Angel Snow',
+  'Trap of Love',
+  'Growing for a dream',
+  'We wish you a merry Christmas AIKATSU! Ver',
+  'アイカツ！INVITATION',
+  '真夜中のスカイハイ',
+  'はろー! Winter Love ♪',
+  "Let'sアイカツ！",
+  'ハローニューワールド',
+  'MY SHOW TIME!',
+  'Blooming♡Blooming',
+  '薄紅デイトリッパー',
+  'タルト・タタン',
+  'Passion flower',
 ]);
