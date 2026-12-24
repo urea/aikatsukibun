@@ -33,6 +33,7 @@ test('共有URLは資格情報入り・HTTP以外・不正IDを拒否する', ()
 
 test('X投稿文は曲名と半角数字の難易度を使った指定文面になる', () => {
   assert.equal(buildVideoShareText(video), 'アイカツ！アンコール気分で「MY STARWAY☆3」を遊んだよ♪');
+  assert.equal(buildVideoShareText({ ...video, title: 'アイカツ！INVITATION' }), 'アイカツ！アンコール気分で「アイカツ！INVITATION☆3」を遊んだよ♪');
   for (const [level, difficulty] of ['かんたん', 'ふつう', 'むずかしい', 'すごくむずかしい', 'とてもむずかしい'].entries()) assert.equal(buildVideoShareText({ ...video, difficulty }), `アイカツ！アンコール気分で「MY STARWAY☆${level + 1}」を遊んだよ♪`);
   for (const difficulty of ['-', undefined, null, '', '☆３', '架空の難易度']) assert.equal(buildVideoShareText({ ...video, difficulty }), 'アイカツ！アンコール気分で「MY STARWAY」を遊んだよ♪');
 });

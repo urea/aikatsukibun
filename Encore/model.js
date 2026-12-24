@@ -113,5 +113,6 @@ export function formatTime(seconds) {
 }
 
 export function displayTitle(title) {
-  return title.replace(/^\s*【(?:\d+p|アイカツ[^】]*)】\s*/g, '').replace(/^アイカツ[！!]?\s*[－—-]?\s*/, '').trim() || title;
+  // 「アイカツ！INVITATION」などの曲名を保ち、区切り線がある作品名だけを省く。
+  return title.trim().replace(/^【(?:\d+p|アイカツ[^】]*)】\s*/, '').replace(/^アイカツ[！!]?\s*[－—-]\s*/, '').trim() || title;
 }

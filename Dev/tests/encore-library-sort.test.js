@@ -1,6 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { normalizeLibrarySort, sortVideoIds } from '../../Encore/library-sort.js';
+import { displayTitle } from '../../Encore/model.js';
+
+test('作品名と同じ語で始まる曲名を表示と並び替えに残す', () => {
+  const title = 'アイカツ！INVITATION';
+  assert.equal(displayTitle(title), title);
+  assert.equal(displayTitle('【720p】' + title), title);
+  assert.equal(displayTitle('アイカツ! 新曲'), 'アイカツ! 新曲');
+  assert.equal(displayTitle('アイカツフレンズ！'), 'アイカツフレンズ！');
+  assert.deepEqual(sortVideoIds([title, 'MY STARWAY'], 'song-difficulty', id => ({ title: id })), ['MY STARWAY', title]);
+});
 
 test('並び替え設定は投稿順が既定で、曲名・難易度順とYouTube公開日順を許可する', () => {
   assert.equal(normalizeLibrarySort('youtube-date'), 'youtube-date');
