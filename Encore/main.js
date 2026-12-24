@@ -264,7 +264,16 @@ function updateCurrent() {
   $('replay').disabled = !hasVideo;
   $('edit-current').hidden = !hasVideo || !hasEditableVideo(currentId);
   $('youtube-link').hidden = !hasVideo;
-  $('share-current').disabled = !hasVideo || !video?.title || !publishedIds().includes(currentId);
+  const share = $('share-current');
+  const shareUrl = hasVideo && publishedIds().includes(currentId)
+    ? buildXShareUrl(location.href, { ...video, id: currentId }) : null;
+  if (shareUrl) {
+    share.setAttribute('href', shareUrl);
+    share.removeAttribute('aria-disabled');
+  } else {
+    share.removeAttribute('href');
+    share.setAttribute('aria-disabled', 'true');
+  }
   if (!hasVideo) {
     $('seek').disabled = true;
     $('current-details').hidden = true;
@@ -1028,11 +1037,6 @@ $('shuffle').addEventListener('click', () => {
   else toast(category === 'all'
     ? '再生できる候補がありません。「選ぶ」から動画を追加してください。'
     : `${categoryLabel(category)}に再生できる動画がありません。設定の「おまかせの対象」で分類を変更できます。`);
-});
-$('share-current').addEventListener('click', () => {
-  if (!publishedIds().includes(currentId)) return;
-  const url = buildXShareUrl(location.href, { ...metadata.get(currentId), id: currentId });
-  if (url) window.open(url, '_blank', 'noopener,noreferrer');
 });
 $('play-toggle').addEventListener('click', () => {
   if (!playerReady || !youtubeIdFor(currentId)) return;

@@ -5,6 +5,7 @@ import vm from 'node:vm';
 import { getPlaybackRange, getClipPosition, seekTimeForPercent, youtubeVideoOptions } from '../../Encore/clip.js';
 import { isVideoId, isEntryId, videoIdFor, formatTime, displayTitle, normalizeSettings } from '../../Encore/model.js';
 import { createPlaybackSession } from '../../Encore/playback-session.js';
+import { buildXShareUrl } from '../../Encore/share.js';
 
 const source = readFileSync(new URL('../../Encore/main.js', import.meta.url), 'utf8');
 const clip = { startSeconds: 435, endSeconds: 531 };
@@ -63,7 +64,7 @@ function playerHarness(data = clip, entryId = id) {
     notice: value => { $('notice').textContent = value; },
     save: (key, value) => saved.push({ key, value: structuredClone(value) }), syncMute: () => {}, syncSettings: () => {}, renderLibrary: () => {}, closePanel: () => {}, applyVideoVolume: () => {}, clearTimeout: () => {},
     setInterval(callback, milliseconds) { assert.equal(milliseconds, 300); timer = callback; },
-    location: { origin: 'http://localhost' }, URLSearchParams, videoBox: { append() {} }, preparePlayer: () => {},
+    buildXShareUrl, location: { origin: 'http://localhost', href: 'http://localhost/' }, URLSearchParams, videoBox: { append() {} }, preparePlayer: () => {},
   });
   const timerStart = source.indexOf('setInterval(() => {');
   const timerEnd = source.indexOf('}, 300);', timerStart) + '}, 300);'.length;
@@ -91,6 +92,24 @@ function playerHarness(data = clip, entryId = id) {
     seek(percent, state) { $('seek').value = String(percent); player.state = state; $('seek').listeners.get('change')(); },
   };
 }
+
+test('X共有リンクは選択曲に追従し、共有できない曲ではリンク先を残さない', () => {
+  const { context, $, entries } = playerHarness({ ...clip, title: 'アイカツ！INVITATION', difficulty: 'とてもむずかしい' });
+  const link = $('share-current').attributes;
+  context.updateCurrent();
+  assert.match(new URL(link.get('href')).searchParams.get('text'), /アイカツ！INVITATION☆5/);
+  const next = 'tJAcDG-eS-Q';
+  entries.set(next, { ...clip, title: '君のEntrance' });
+  context.publishedIds = () => [id, next];
+  context.selectVideo(next);
+  const target = new URL(link.get('href'));
+  assert.match(target.searchParams.get('text'), /君のEntrance/);
+  assert.equal(target.searchParams.get('url'), 'http://localhost/?v=' + next);
+  context.publishedIds = () => [id];
+  context.updateCurrent();
+  assert.equal(link.has('href'), false);
+  assert.equal(link.get('aria-disabled'), 'true');
+});
 
 test('縦動画の表示は現在の動画にだけ適用し、向きが未登録の動画では標準に戻す', () => {
   const harness = playerHarness({ ...clip, orientation: 'portrait' });
